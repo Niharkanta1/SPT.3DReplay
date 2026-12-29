@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Outrider 3D Replay</title>
+<style>
+  :root { --edge: #2e363e; --ink: #e8ecf0; --red: #ff7a5c; --soft: #9aa7b2; --chosen: #2f6fb0; --lift: #222930; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0e1013; color-scheme: dark; color: var(--ink); font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
+  #view { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  #view.held { cursor: grabbing; }
+  .sheet { position: absolute; z-index: 1; background: #14181dee; border-radius: 10px; border: 1px solid var(--edge); box-shadow: 0 4px 16px #0007; }
+  h1, h2 { font-weight: 650; }
+  h1 { font-size: 18px; margin: 0; line-height: 1.2; }
+  h2 { font-size: 15px; margin: 0 0 6px; }
+  a { color: var(--red); }
+  button, select { font: inherit; color: inherit; background: var(--lift); border: 1px solid var(--edge); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  button:hover, select:hover { border-color: var(--soft); }
+  button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
+  input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: var(--red); }
+  #top { left: 12px; top: 12px; right: 12px; padding: 8px 14px; min-height: 54px; display: flex; gap: 8px 16px; align-items: center; flex-wrap: wrap; }
+  #top label { display: flex; gap: 6px; align-items: center; color: var(--soft); }
+  #top label select { color: var(--ink); }
+  #place { margin-right: auto; }
+  #place a { font-size: 13px; margin-right: 12px; }
+  .panel { top: var(--below, 78px); display: flex; flex-direction: column; overflow: hidden; }
+  .panel h2 { padding: 12px 14px 6px; margin: 0; }
+  .panel > div { overflow: auto; padding: 0 8px 10px; }
+  #who { left: 12px; bottom: 98px; width: 236px; }
+  #who label { display: flex; gap: 8px; align-items: center; font-weight: 650; padding: 8px 6px 3px; cursor: pointer; }
+  #who button { display: block; width: 100%; background: none; border: 0; padding: 3px 8px 3px 30px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #who button:hover, #kills button:hover { background: #ffffff14; }
+  #who button.chosen { background: var(--chosen); color: #fff; }
+  #who button.gone { opacity: .5; text-decoration: line-through; }
+  #who button.absent { opacity: .38; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; flex: none; }
+  #right { position: absolute; z-index: 1; right: 12px; top: var(--below, 78px); bottom: 98px; width: 288px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; pointer-events: none; }
+  #right > div { position: static; pointer-events: auto; min-height: 0; }
+  #kills { flex: 0 1 auto; min-height: 130px !important; }
+  #kills button { display: grid; grid-template-columns: 40px 1fr; gap: 0 6px; width: 100%; text-align: left; background: none; border: 0; padding: 6px; font-size: 13px; }
+  #kills button.later { opacity: .4; }
+  #kills time { color: var(--soft); font-variant-numeric: tabular-nums; }
+  #kills b { font-weight: 600; }
+  #card { flex: 0 1 auto; max-height: 68%; padding: 12px 14px; overflow: auto; }
+  #card h2 { margin: 0 0 2px; }
+  #card p { margin: 2px 0 0; }
+  #card h3 { font-size: 12px; font-weight: 600; color: var(--soft); margin: 12px 0 2px; }
+  #card summary { cursor: pointer; margin-top: 8px; color: var(--red); }
+  #card dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; margin: 4px 0 0; font-size: 13px; }
+  #card dt { color: var(--soft); }
+  #card dd { margin: 0; text-align: right; }
+  .meter { display: grid; grid-template-columns: 82px 1fr 30px; gap: 10px; align-items: center; font-size: 13px; padding: 2px 0; }
+  .meter i { position: relative; height: 7px; border-radius: 4px; background: #ffffff1c; overflow: hidden; }
+  .meter i::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--part); background: var(--red); border-radius: 4px; }
+  .meter i::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--mark, -9px); width: 2px; background: #fff; }
+  .meter em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+  #doing { color: var(--soft); }
+  #bar { left: 12px; right: 12px; bottom: 12px; padding: 0 14px; display: flex; gap: 10px; align-items: center; height: 74px; }
+  #play { width: 78px; font-weight: 650; background: var(--ink); color: #14181d; border-color: var(--ink); }
+  #line { position: relative; height: 46px; flex: 1; min-width: 100px; }
+  #ticks { position: absolute; inset: 0; width: 100%; height: 26px; }
+  #time { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; margin: 0; accent-color: var(--red); }
+  #clock { font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 600; min-width: 106px; text-align: right; }
+  body.bare .panel, body.bare #card, body.bare #top { display: none; }
+  #names { position: absolute; isolation: isolate; inset: 0; pointer-events: none; overflow: hidden; }
+  #names span { position: absolute; left: 0; top: 0; white-space: nowrap; font: 600 12px "Segoe UI", sans-serif; padding: 1px 6px; background: #0e1114b8; border-radius: 3px; }
+  #names span.exit { color: #7fe0a0; }
+  #names span.chosen { background: var(--chosen); color: #fff; }
+  #note { left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 18px 28px; font-size: 18px; text-align: center; max-width: 460px; }
+  dialog { border: 1px solid var(--edge); border-radius: 12px; background: #14181d; color: var(--ink); padding: 22px 26px; }
+  dialog::backdrop { background: #0009; }
+  dialog dl { display: grid; grid-template-columns: auto auto; gap: 6px 24px; margin: 12px 0 18px; }
+  dialog dt { font-weight: 600; }
+  dialog dd { margin: 0; color: var(--soft); }
+  [hidden] { display: none !important; }
+  @media (max-width: 900px) { .panel, #card { display: none; } .step { display: none; } }
+</style>
+<canvas id="view" tabindex="0" aria-label="The raid in 3D"></canvas>
+<div id="names"></div>
+<div id="top" class="sheet">
+  <div id="place"><a id="home" hidden>All raids</a><a id="other" hidden>2D map</a><h1 id="title"></h1></div>
+  <label>Show <select id="level"></select></label>
+  <label>Camera <select id="camera"><option value="free">Free</option><option value="follow">Follow</option><option value="behind">Behind the chosen one</option></select></label>
+  <label>Names <select id="named"><option value="full">With name</option><option value="simple">Simple</option><option value="off">None on the map</option></select></label>
+  <label><input type="checkbox" id="trails" checked> Tracks</label>
+  <label><input type="checkbox" id="exits" checked> Exits</label>
+  <button id="whole">Whole map</button>
+  <button id="helping" aria-label="Mouse and keys">?</button>
+</div>
+<div id="who" class="sheet panel"><h2>Who</h2><div id="list"></div></div>
+<div id="right">
+<div id="kills" class="sheet panel"><h2>Kills</h2><div id="feed"></div></div>
+<div id="card" class="sheet" hidden><h2 id="chosen"></h2><p id="state"></p><p id="doing"></p><details id="more" open><summary>Profile and skills</summary><div id="profile"></div></details></div>
+</div>
+<div id="bar" class="sheet">
+  <button id="play">Play</button><button class="step" id="back">&minus;10 s</button><button class="step" id="ahead">+10 s</button><button class="step" id="next">Next kill</button>
+  <div id="line"><canvas id="ticks"></canvas><input id="time" type="range" min="0" step="0.1" value="0" aria-label="Time"></div>
+  <div id="clock"></div>
+  <select id="speed" aria-label="Speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option><option value="8">8x</option><option value="16">16x</option></select>
+</div>
+<dialog id="help" aria-labelledby="keys"><h2 id="keys">Mouse and keys</h2><dl><dt>Drag</dt><dd>Turn the camera</dd><dt>Right button or Shift, drag</dt><dd>Move the map</dd><dt>Wheel</dt><dd>Zoom</dd><dt>W A S D</dt><dd>Move, faster with Shift</dd><dt>Click somebody</dt><dd>Choose them</dd><dt>Space</dt><dd>Play or pause</dd><dt>Arrow left, right</dt><dd>Jump 10 seconds</dd><dt>N</dt><dd>Next kill</dd><dt>F</dt><dd>Follow the chosen one</dd><dt>H</dt><dd>Hide or show all panels</dd></dl><button id="shut">Close</button></dialog>
+<div id="note" class="sheet">Loading the map…</div>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+/*SCRIPT*/
+</script>
+</html>

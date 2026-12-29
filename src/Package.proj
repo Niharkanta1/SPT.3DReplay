@@ -1,0 +1,37 @@
+<Project DefaultTargets="Package">
+  <!-- Builds both parts and makes dist\Outrider3dReplay-<version>.zip, which extracts straight into the SPT folder. -->
+  <Import Project="Directory.Build.props" />
+  <PropertyGroup>
+    <Configuration>Release</Configuration>
+    <Root>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\'))</Root>
+    <PackageDirectory>$(Root)dist\Outrider3dReplay</PackageDirectory>
+    <PackageArchive>$(Root)dist\Outrider3dReplay-$(Version).zip</PackageArchive>
+    <PluginFolder>$(PackageDirectory)\BepInEx\plugins\Outrider3dReplay</PluginFolder>
+    <ServerFolder>$(PackageDirectory)\SPT_Runtime\user\mods\Outrider3dReplay</ServerFolder>
+    <PluginOutput>$(MSBuildThisFileDirectory)RaidReplay.Plugin\bin\Release\net10.0\</PluginOutput>
+    <ServerOutput>$(MSBuildThisFileDirectory)RaidReplay.Server\bin\Release\net10.0\</ServerOutput>
+    <Parts>RaidReplay.Plugin\RaidReplay.Plugin.csproj;RaidReplay.Server\RaidReplay.Server.csproj</Parts>
+  </PropertyGroup>
+
+  <Target Name="Package">
+    <PropertyGroup>
+      <CodeVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)RaidReplay.Core\ModInfo.cs')), 'Version = "([^"]+)"').Groups[1].Value)</CodeVersion>
+    </PropertyGroup>
+    <Error Condition="'$(CodeVersion)' != '$(Version)'" Text="RaidReplay.Core\ModInfo.cs says version '$(CodeVersion)', Directory.Build.props says '$(Version)'." />
+
+    <MSBuild Projects="$(Parts)" Targets="Restore" Properties="Configuration=Release;RestoreRun=1" />
+    <MSBuild Projects="$(Parts)" Targets="Build" Properties="Configuration=Release" />
+
+    <RemoveDir Directories="$(PackageDirectory)" />
+    <Copy SourceFiles="$(PluginOutput)Outrider3dReplay.dll;$(Root)LICENSE" DestinationFolder="$(PluginFolder)" />
+    <Copy SourceFiles="$(ServerOutput)RaidReplay.Server.dll;$(ServerOutput)RaidReplay.Core.dll;$(ServerOutput)config.json;$(Root)LICENSE" DestinationFolder="$(ServerFolder)" />
+    <ItemGroup>
+      <Map Include="$(Root)maps\**\*" />
+    </ItemGroup>
+    <Error Condition="'@(Map)' == ''" Text="There are no maps." />
+    <Copy SourceFiles="@(Map)" DestinationFolder="$(ServerFolder)\maps\%(RecursiveDir)" />
+
+    <ZipDirectory SourceDirectory="$(PackageDirectory)" DestinationFile="$(PackageArchive)" Overwrite="true" />
+    <Message Importance="high" Text="Created $(PackageArchive)" />
+  </Target>
+</Project>

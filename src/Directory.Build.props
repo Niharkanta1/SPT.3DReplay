@@ -1,0 +1,11 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <Version>0.5.4</Version>
+    <SptPath Condition="'$(SptPath)' == ''">F:\SPT-5.0</SptPath>
+  </PropertyGroup>
+</Project>

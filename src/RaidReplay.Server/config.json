@@ -1,0 +1,7 @@
+{
+  // More game folders with recordings, such as a headless client: ["F:/SPT-FIKA-headless"].
+  // The game that this server belongs to is always included, and so are the folders in Outrider's own config.json.
+  "moreGameFolders": [],
+  // Raids can be deleted in the browser only on the computer of the server. true allows it to everybody who can open the page.
+  "deleteRaidsFromOtherComputers": false
+}

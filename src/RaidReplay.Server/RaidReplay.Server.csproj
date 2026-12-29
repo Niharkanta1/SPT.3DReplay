@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ServerPath>$(SptPath)\SPT_Runtime</ServerPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\RaidReplay.Core\RaidReplay.Core.csproj" />
+    <None Include="config.json" CopyToOutputDirectory="PreserveNewest" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="SPTarkov.Common" HintPath="$(ServerPath)\SPTarkov.Common.dll" Private="false" />
+    <Reference Include="SPTarkov.DI" HintPath="$(ServerPath)\SPTarkov.DI.dll" Private="false" />
+    <Reference Include="SPTarkov.Reflection" HintPath="$(ServerPath)\SPTarkov.Reflection.dll" Private="false" />
+    <Reference Include="SPTarkov.Server.Core" HintPath="$(ServerPath)\SPTarkov.Server.Core.dll" Private="false" />
+    <Reference Include="SPTarkov.Server.Web" HintPath="$(ServerPath)\SPTarkov.Server.Web.dll" Private="false" />
+    <Reference Include="SemanticVersioning" HintPath="$(ServerPath)\SemanticVersioning.dll" Private="false" />
+  </ItemGroup>
+</Project>

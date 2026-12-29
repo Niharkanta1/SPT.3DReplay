@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Outrider3dReplay</AssemblyName>
+    <RootNamespace>RaidReplay.Plugin</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\RaidReplay.Core\ModInfo.cs" Link="ModInfo.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <LoaderReference Include="BepInEx.Core;BepInEx.Unity.IL2CPP;Il2CppInterop.Runtime;Il2CppInterop.Common" />
+    <GameReference Include="Assembly-CSharp;Comfort;Il2Cppmscorlib;Il2CppSystem.Core;PlayerEnums;Sirenix.Serialization;UnityEngine.CoreModule;UnityEngine.PhysicsModule;UnityEngine.AnimationModule;UnityEngine.AIModule" />
+    <Reference Include="@(LoaderReference)"><HintPath>$(SptPath)\BepInEx\core\%(Identity).dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="@(GameReference)"><HintPath>$(SptPath)\BepInEx\interop\%(Identity).dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>
