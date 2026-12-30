@@ -51,6 +51,32 @@ public class ReaderTests
     }
 
     [Fact]
+    public void What_a_bot_does_and_the_places_of_the_map_are_read()
+    {
+        Replay replay = Read(
+            """{"t":"spawn","bot":9,"body":9,"type":"blackDivision","time":1}""",
+            """{"t":"at","bot":9,"enemy":true,"led":true,"doing":"Overwatch: cover","position":{"x":4,"y":5,"z":6},"time":1}""",
+            """{"t":"lease","bot":9,"owner":"Overwatch","reason":"safe","time":2}""",
+            """{"t":"mark","bot":9,"kind":"heal","text":"surgery","time":3}""",
+            """{"t":"treatment","bot":9,"kind":"FirstAid","part":"Head","health":0.5,"healthAfter":0.5,"time":4}""",
+            """{"t":"area","kind":"mines","outline":[1,2,3,4,5,6],"time":0}""");
+        Actor bot = Assert.Single(replay.Actors);
+        Assert.Equal(("Raider", "blackDivision"), (bot.Kind, bot.Type));
+        Assert.Equal([1, 4, 5, 6, 2, 0, 2, 4, 5, 6, 0, 1], bot.Points);
+        Assert.Equal(["Overwatch: cover", "Overwatch finished: safe"], bot.Texts);
+        Assert.Equal(["surgery", "FirstAid, Head, without effect"], replay.Marks.Select(mark => mark.Text));
+        Assert.Equal([1, 2, 3, 4, 5, 6], Assert.Single(replay.Areas).Outline);
+    }
+
+    [Fact]
+    public void An_outline_leaves_out_what_lies_inside()
+    {
+        (float, float)[] corners = [(0, 0), (4, 0), (4, 3), (0, 3)];
+        Assert.Equal(corners.Order(), Ground.Outline([.. corners, (2, 1), (2, 0), .. corners]).Order());
+        Assert.Empty(Ground.Outline([(0, 0), (1, 1), (2, 2)]));
+    }
+
+    [Fact]
     public void Standing_still_needs_few_points()
     {
         Replay replay = Read([.. Enumerable.Range(1, 60).Select(second => $$"""{"t":"player","player":1,"position":{"x":1,"y":2,"z":3},"time":{{second}}}""")]);
@@ -69,6 +95,15 @@ public class ReaderTests
             """{"t":"gone","bot":7,"reason":"died","cause":"Bullet by a human, Head","time":6}"""]);
         Assert.Equal(killer, Assert.Single(replay.Kills).By);
     }
+
+    [Theory]
+    [InlineData("Boss", "bossKilla bossKnight followerBigPipe followerBirdEye bossPartisan bossZryachiy")]
+    [InlineData("Guard", "followerBully followerGluharSnipe followerZryachiy bossBoarSniper")]
+    [InlineData("Cultist", "sectantPriest sectantWarrior sectactPriestEvent")]
+    [InlineData("Raider", "pmcBot exUsec exUsecFree blackDivision pmcBotBlackDiv vsRFSniper")]
+    [InlineData("Scav", "assault assaultGroup marksman cursedAssault")]
+    [InlineData("Special", "shooterBTR arenaFighterEvent infectedAssault gifter somethingNew")]
+    public void Every_type_has_its_group(string kind, string types) => Assert.All(types.Split(' '), type => Assert.Equal(kind, Kinds.Of(type)));
 
     [Theory]
     [InlineData("pmcBEAR", "BEAR", "BEAR")]
@@ -112,10 +147,14 @@ public sealed class LibraryTests : IDisposable
         Directory.CreateDirectory(Path.Combine(maps, "sandbox"));
         File.WriteAllText(Path.Combine(maps, "sandbox", "model.json"), "{}");
         File.WriteAllText(Path.Combine(maps, "secret.txt"), "");
+        string paper = Path.Combine(_folder, "paper", "sandbox");
+        Directory.CreateDirectory(paper);
+        File.WriteAllText(Path.Combine(paper, "map.json"), "{}");
+        File.WriteAllText(Path.Combine(paper, "other.json"), "{}");
         File.WriteAllText(Path.Combine(_folder, "20261229-174335-raid1-Sandbox_high.jsonl.gz"), "");
         File.WriteAllText(Path.Combine(_folder, "20261229-184335-raid2-Interchange.jsonl"), "");
         File.WriteAllText(Path.Combine(_folder, "other.jsonl"), "");
-        var library = new Library([new(_folder, true), new(Path.Combine(_folder, "missing"), false)], maps);
+        var library = new Library([_folder, Path.Combine(_folder, "missing")], maps, Path.Combine(_folder, "paper"));
         Assert.Equal(["Interchange", "Sandbox_high"], library.List().Select(raid => raid.Map));
         Assert.Equal([false, true], library.List().Select(raid => raid.Model));
         Assert.NotNull(library.Find("20261229-174335-raid1-Sandbox_high"));
@@ -124,6 +163,10 @@ public sealed class LibraryTests : IDisposable
         Assert.NotNull(library.ModelFile("sandbox", "model.json"));
         Assert.Null(library.ModelFile("sandbox", "../secret.txt"));
         Assert.Null(library.ModelFile("..", "model.json"));
+        Assert.Equal(("sandbox", null, null), (library.PaperOf("Sandbox_high"), library.PaperOf("Interchange"), library.PicturesOf("Sandbox_high")));
+        Assert.NotNull(library.PaperSheet("sandbox", "map.json"));
+        Assert.Null(library.PaperSheet("sandbox", "other.json"));
+        Assert.Null(library.PaperSheet("sandbox", "../../secret.txt"));
     }
 
     [Fact]
@@ -136,9 +179,9 @@ public sealed class LibraryTests : IDisposable
             File.WriteAllText(Path.Combine(_folder, file), "# Outrider 0.1: x\nlength: 90 s\nBots spawned: 7");
         }
 
-        var library = new Library([new(_folder, true)], _folder);
+        var library = new Library([_folder], _folder);
         RaidEntry entry = library.List().Single(raid => raid.Name == Raid);
-        Assert.Equal((true, 90f, 7), (entry.Shared, entry.Seconds, entry.Bots));
+        Assert.Equal((90f, 7), (entry.Seconds, entry.Bots));
         Assert.Equal(0, library.Delete(["*", "../" + Raid, "other", "20261229"]).Deleted);
         RaidRemoval result = library.Delete([Raid, Raid]);
         Assert.Equal((1, entry.Bytes, 0), (result.Deleted, result.Bytes, result.Failed.Count));
@@ -151,7 +194,7 @@ public sealed class LibraryTests : IDisposable
         const string Raid = "20261229-174335-raid1-Sandbox";
         File.WriteAllText(Path.Combine(_folder, Raid + ".md"), "");
         using FileStream recording = File.Create(Path.Combine(_folder, Raid + ".jsonl"));
-        var library = new Library([new(_folder, false)], _folder);
+        var library = new Library([_folder], _folder);
         Assert.Equal([Raid], library.Delete([Raid]).Failed);
         Assert.Equal(2, Directory.GetFiles(_folder).Length);
     }
@@ -166,6 +209,9 @@ public class PageTests
         Assert.DoesNotContain("</script><b>", page);
         Assert.DoesNotContain("__DATA__", page);
         Assert.DoesNotContain("/*SCRIPT*/", page);
-        Assert.DoesNotContain("__DATA__", Pages.List([], true, _ => null, "/maps/", null));
+        Assert.DoesNotContain("__DATA__", Pages.List([], true, _ => null, "/maps/"));
+        string flat = Pages.Flat("/data/</script><b>", "/maps/sandbox", null, "/home", "/raids/x");
+        Assert.DoesNotContain("</script><b>", flat);
+        Assert.DoesNotContain("__DATA__", flat);
     }
 }

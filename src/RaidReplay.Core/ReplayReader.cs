@@ -68,7 +68,7 @@ public static partial class ReplayReader
                     case "spawn":
                         int id = Whole(record, "bot");
                         string type = Text(record, "type"), kind = Kinds.Of(type);
-                        bots[id] = new Actor { Id = id, Kind = kind, Name = $"{Kinds.NameOf(kind, type)} {id}", Nick = Text(record, "name"), Start = time };
+                        bots[id] = new Actor { Id = id, Kind = kind, Type = type, Name = $"{Kinds.NameOf(kind, type)} {id}", Nick = Text(record, "name"), Start = time };
                         if (Whole(record, "body") is not 0 and var body)
                         {
                             bodies[body] = id;
@@ -87,8 +87,11 @@ public static partial class ReplayReader
                         equipped.Profile = record.Clone();
                         break;
                     case "at" when bots.TryGetValue(Whole(record, "bot"), out Actor? plain):
-                        // A line of this mod's own recorder, which knows less about bots than Outrider.
-                        Add(plain, time, At(record), Flag(record, "enemy") ? Fighting : Calm, "");
+                        // A line of this mod's own recorder.
+                        Add(plain, time, At(record), Flag(record, "led") ? Led : Flag(record, "enemy") ? Fighting : Calm, Text(record, "doing"));
+                        break;
+                    case "lease" when bots.TryGetValue(Whole(record, "bot"), out Actor? free) && free.Points.Count > 0:
+                        Add(free, time, Last(free), Calm, $"{Text(record, "owner")} finished: {Text(record, "reason")}");
                         break;
                     case "player":
                         int number = Whole(record, "player");
@@ -120,8 +123,17 @@ public static partial class ReplayReader
                         Spot place = At(record);
                         replay.Places.Add(new Place(time, Text(record, "kind"), Text(record, "name"), place.X, place.Y, place.Z));
                         break;
+                    case "area" when record.TryGetProperty("outline", out JsonElement outline) && outline.ValueKind == JsonValueKind.Array:
+                        replay.Areas.Add(new Area(Text(record, "kind"), [.. outline.EnumerateArray().Select(corner => corner.ValueKind == JsonValueKind.Number ? corner.GetSingle() : 0)]));
+                        break;
+                    case "mark":
+                        replay.Marks.Add(new Mark(time, Whole(record, "bot"), Text(record, "kind"), Text(record, "text")));
+                        break;
+                    case "firstShot":
+                        replay.Marks.Add(new Mark(time, Whole(record, "bot"), "shot", "first shot at a new enemy"));
+                        break;
                     case "treatment":
-                        replay.Marks.Add(new Mark(time, Whole(record, "bot"), "heal", $"{Text(record, "kind")}, {Text(record, "part")}"));
+                        replay.Marks.Add(new Mark(time, Whole(record, "bot"), "heal", $"{Text(record, "kind")}, {Text(record, "part")}{(Helped(record) ? "" : ", without effect")}"));
                         break;
                     case "loot" when Number(record, "itemsAfter") > Number(record, "items") || Flag(record, "newWeapon") || Number(record, "valueAfter") > Number(record, "value") + 1:
                         replay.Marks.Add(new Mark(time, Whole(record, "bot"), "loot", $"took loot from a {Text(record, "kind")}"));
@@ -154,6 +166,13 @@ public static partial class ReplayReader
         replay.Actors.AddRange(people.Values.Concat(bots.Values).Where(actor => actor.Points.Count > 0));
         return replay;
     }
+
+    /// <summary>The same rule as in Outrider: health, the stop of a bleeding, or a used part of the item.</summary>
+    private static bool Helped(JsonElement treatment) =>
+        Number(treatment, "healthAfter") > Number(treatment, "health") + 0.005f || Number(treatment, "partHealthAfter") > Number(treatment, "partHealth") + 0.01f
+        || (Flag(treatment, "bleeding") && !Flag(treatment, "bleedingAfter")) || Number(treatment, "resourceAfter") < Number(treatment, "resource");
+
+    private static Spot Last(Actor actor) => new(actor.Points[^5], actor.Points[^4], actor.Points[^3]);
 
     private static void Add(Actor actor, float time, Spot at, int state, string text)
     {
@@ -214,7 +233,8 @@ public static class Kinds
         _ when type.StartsWith("boss", StringComparison.Ordinal) => "Boss",
         _ when type.StartsWith("follower", StringComparison.Ordinal) => "Guard",
         _ when type.StartsWith("sect", StringComparison.Ordinal) => "Cultist",
-        _ when type.StartsWith("pmcBot", StringComparison.Ordinal) || type.StartsWith("exUsec", StringComparison.Ordinal) => "Raider",
+        _ when type.StartsWith("pmcBot", StringComparison.Ordinal) || type.StartsWith("exUsec", StringComparison.Ordinal)
+            || type.StartsWith("vsRF", StringComparison.Ordinal) || type == "blackDivision" => "Raider",
         _ => "Special",
     };
 

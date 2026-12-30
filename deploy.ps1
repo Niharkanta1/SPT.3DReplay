@@ -1,14 +1,14 @@
 # .\deploy.ps1            test and build; copies nothing
-# .\deploy.ps1 -Install   the same, then copy into the server of the game
-# .\deploy.ps1 -Remove    remove the mod from the server
-param([switch]$Install, [switch]$Remove, [string]$GamePath = 'F:\SPT-5.0')
+# .\deploy.ps1 -Install   the same, then copy into the game, its server and the headless client
+# .\deploy.ps1 -Remove    remove the mod from all of them
+param([switch]$Install, [switch]$Remove, [string]$GamePath = 'F:\SPT-5.0', [string]$HeadlessPath = 'F:\SPT-FIKA-headless')
 $ErrorActionPreference = 'Stop'
 $target = Join-Path $GamePath 'SPT_Runtime\user\mods\Outrider3dReplay'
-$client = Join-Path $GamePath 'BepInEx\plugins\Outrider3dReplay'
+$clients = @($GamePath, $HeadlessPath | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Join-Path $_ 'BepInEx\plugins\Outrider3dReplay' })
 $output = Join-Path $PSScriptRoot 'src\RaidReplay.Server\bin\Release\net10.0'
 if (($Install -or $Remove) -and (Get-Process -Name 'SPT.Server', 'EscapeFromTarkov' -ErrorAction SilentlyContinue)) { throw 'The game or SPT.Server is running. Close them first.' }
 if ($Remove) {
-    foreach ($folder in $target, $client) { if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force; Write-Host "Removed $folder" } }
+    foreach ($folder in @($target) + $clients) { if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force; Write-Host "Removed $folder" } }
     return
 }
 dotnet test (Join-Path $PSScriptRoot 'src\RaidReplay.Tests') -c Release --nologo -v q
@@ -21,7 +21,9 @@ if (-not $Install) { Write-Host 'All checks passed. Nothing was copied. Use -Ins
 New-Item -ItemType Directory -Force -Path $target | Out-Null
 Copy-Item (Join-Path $output 'RaidReplay.Server.dll'), (Join-Path $output 'RaidReplay.Core.dll') $target -Force
 if (-not (Test-Path (Join-Path $target 'config.json'))) { Copy-Item (Join-Path $output 'config.json') $target }
-Copy-Item (Join-Path $PSScriptRoot 'maps') $target -Recurse -Force
-New-Item -ItemType Directory -Force -Path $client | Out-Null
-Copy-Item (Join-Path $PSScriptRoot 'src\RaidReplay.Plugin\bin\Release\net10.0\Outrider3dReplay.dll') $client -Force
-Write-Host "Installed to $target and $client"
+Copy-Item (Join-Path $PSScriptRoot 'maps'), (Join-Path $PSScriptRoot 'maps-paper') $target -Recurse -Force
+foreach ($client in $clients) {
+    New-Item -ItemType Directory -Force -Path $client | Out-Null
+    Copy-Item (Join-Path $PSScriptRoot 'src\RaidReplay.Plugin\bin\Release\net10.0\Outrider3dReplay.dll') $client -Force
+}
+Write-Host "Installed to $target and $($clients -join ', ')"

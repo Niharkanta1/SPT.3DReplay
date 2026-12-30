@@ -7,9 +7,11 @@ namespace RaidReplay.Plugin;
 internal sealed class RecordingFile
 {
     private const string Plain = ".jsonl";
+    private const string Facts = ".txt";
     private readonly BlockingCollection<string> _lines = new(20_000);
     private readonly string _path;
     private volatile string? _error;
+    private volatile string _facts = "";
 
     private RecordingFile(string path)
     {
@@ -28,6 +30,7 @@ internal sealed class RecordingFile
         foreach (FileInfo old in new DirectoryInfo(Folder).GetFiles("*" + Plain + "*").OrderByDescending(file => file.LastWriteTimeUtc).Skip(keep - 1))
         {
             old.Delete();
+            File.Delete(Path.Combine(Folder, old.Name[..old.Name.IndexOf(Plain, StringComparison.Ordinal)] + Facts));
         }
 
         return new RecordingFile(Path.Combine(Folder, name + Plain));
@@ -42,7 +45,12 @@ internal sealed class RecordingFile
         }
     }
 
-    public void Close() => _lines.CompleteAdding();
+    /// <param name="facts">What the list of raids shows without reading the recording.</param>
+    public void Close(string facts)
+    {
+        _facts = facts;
+        _lines.CompleteAdding();
+    }
 
     private void Run()
     {
@@ -63,6 +71,7 @@ internal sealed class RecordingFile
                 }
             }
 
+            File.WriteAllText(Path.ChangeExtension(_path, Facts), _facts);
             string packed = _path + ".gz", unfinished = packed + ".tmp";
             using (FileStream from = File.OpenRead(_path))
             using (var to = new GZipStream(File.Create(unfinished), CompressionLevel.Optimal))

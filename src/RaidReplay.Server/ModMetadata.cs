@@ -20,7 +20,7 @@ public sealed record ModMetadata : IModMetadata, IModBlazorMetadata
 
     public List<string>? Incompatibilities { get; init; }
 
-    /// <summary>Nothing is needed: without Outrider, the client part of this mod records raids.</summary>
+    /// <summary>Nothing is needed. With Outrider the recordings also say what each bot was doing.</summary>
     public Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }
 
     public string? Url { get; init; } = "https://github.com/Niharkanta1/SPT.3DReplay";
@@ -33,5 +33,5 @@ public sealed record ModMetadata : IModMetadata, IModBlazorMetadata
 
     public string? HomePage { get; init; } = ReplayPages.Root;
 
-    public string? HomePageDescription { get; init; } = "Watch your raids again in 3D.";
+    public string? HomePageDescription { get; init; } = "Watch your raids again on a map or in 3D, and delete old ones.";
 }

@@ -58,8 +58,10 @@ async function start() {
   for (let i = 0; i < raid.shots.length; i += ShotSize) byId.get(raid.shots[i + 1])?.shots.push([raid.shots[i], (raid.shots[i + 5] - 90) * Math.PI / 180, i]);
   for (let i = 0; i < raid.squads.length; i += 3) byId.get(raid.squads[i + 1])?.leaders.push([raid.squads[i], raid.squads[i + 2]]);
   if (DATA.model) world = await World.open();
-  build(); choose(actors.find(actor => actor.you) ?? actors[0]);
-  if (world) { const s = world.info.sheet; area = [s.minX, s.minZ, s.width, s.height]; whole(); await show(want()); say(""); }
+  const from = new URLSearchParams(location.hash.slice(1)), before = from.get("who") ? byId.get(Number(from.get("who"))) : null;
+  if (from.has("t")) state.time = Math.min(raid.end, Math.max(0, Number(from.get("t")) || 0));
+  build(); choose(before ?? actors.find(actor => actor.you) ?? actors[0]);
+  if (world) { const s = world.info.sheet; area = [s.minX, s.minZ, s.width, s.height]; whole(); if (before) goTo(before); await show(want()); say(""); }
   else { whole(); say("There is no 3D model of this map yet. The tracks are shown without it."); setTimeout(() => say(""), 6000); }
   requestAnimationFrame(frame);
 }
@@ -127,7 +129,11 @@ function build() {
   $("named").onchange = () => { try { localStorage.setItem("outrider3dreplay-names", $("named").value); } catch { /* Not remembered then. */ } rename(); canvas.focus(); };
   const names = { sandbox: "Ground Zero", factory4: "Factory", tarkovstreets: "Streets", bigmap: "Customs", rezervbase: "Reserve", laboratory: "The Lab" }, map = raid.map.replace(/_(high|start|day|night)$/, "");
   const place = names[map.toLowerCase()] ?? map; $("title").textContent = place; document.title = `${place}: Outrider 3D Replay`;
-  if (DATA.other) { $("other").href = DATA.other; $("other").hidden = false; }
+  if (DATA.other) {
+    // The flat map goes on at the same moment with the same person.
+    $("other").href = DATA.other; $("other").hidden = false;
+    $("other").onclick = () => { $("other").href = `${DATA.other}#t=${state.time.toFixed(1)}&who=${state.chosen?.id ?? ""}`; };
+  }
   if (DATA.home) { $("home").href = DATA.home; $("home").hidden = false; }
   if (world) {
     const add = (value, text) => $("level").add(new Option(text, value));

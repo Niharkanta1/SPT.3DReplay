@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\RaidReplay.Core\ModInfo.cs" Link="ModInfo.cs" />
+    <Compile Include="..\RaidReplay.Core\Ground.cs" Link="Ground.cs" />
   </ItemGroup>
   <ItemGroup>
     <LoaderReference Include="BepInEx.Core;BepInEx.Unity.IL2CPP;Il2CppInterop.Runtime;Il2CppInterop.Common" />

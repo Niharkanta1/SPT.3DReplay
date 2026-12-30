@@ -6,11 +6,11 @@
 |---|---|
 | Name | Outrider 3D Replay |
 | Mod GUID | `com.deadwolf.outrider3dreplay` |
-| Teaser | Watch your raids again in 3D in the browser: every bot, every shot and every kill, on 3D maps scanned from the game. |
+| Teaser | Watch your raids again in the browser, on a map or in 3D: every bot, every shot and every kill, on maps scanned from the game. |
 | Category | Tools, or the closest one on the Forge |
 | Source code | https://github.com/Niharkanta1/SPT.3DReplay |
 | License | MIT |
-| Version | 0.5.6 |
+| Version | 0.6.0 |
 | SPT version | `~5.0.0` |
 | Fika | Records on the host or solo. Not tested in a full Fika raid yet |
 | Dependencies | None |
@@ -23,20 +23,22 @@ Paste everything below this line.
 
 # Outrider 3D Replay
 
-Who shot you, and from where? Open your last raid in the browser and watch it again in 3D. Turn the camera, follow a bot, jump from kill to kill.
+Who shot you, and from where? Open your last raid in the browser and watch it again, on a map from above or in 3D. Turn the camera, follow a bot, jump from kill to kill.
 
-It works **on its own** and records raids itself. If you also use **Outrider**, it shows Outrider's recordings, with more about each bot.
+It works **on its own** and records raids itself. If you also use **Outrider**, you also see what it made each bot do, and the character and skill of each bot.
 
 **This is an early version (0.x).** Please report what looks wrong.
 
 ## Features
 
-- 3D maps with buildings, rooms, trees and floors, made from scans of the game
+- **2D:** a map from above with all floors, realistic or drawn on paper, with a timeline of what each bot did, a heatmap, exits, minefields and sniper zones
+- **3D:** maps with buildings, rooms, trees and floors, made from scans of the game
+- Switch between 2D and 3D at any moment
 - Players, PMCs, scavs, bosses and guards, with simple names or their names in the game
 - Shots, deaths and a kill list. Click a kill to see its last seconds
 - Show one floor, all floors, or the outside. Figures behind walls shine through
 - Follow anybody, and change the playback speed
-- Skills of each bot. With Outrider's recordings also level, gear and what the bot was doing
+- Level, gear and skills of each bot, and what it was doing
 - A list of all raids, where you can delete the ones you no longer want
 
 ## Maps
@@ -46,7 +48,7 @@ Customs, Factory, Ground Zero, Icebreaker, Interchange, The Lab, Lighthouse, Res
 ## Requirements
 
 - SPT 5.0
-- A current browser with WebGL
+- A current browser, with WebGL for 3D
 - No other mods. Outrider and Fika are optional
 
 ## Installation
@@ -55,13 +57,16 @@ Customs, Factory, Ground Zero, Icebreaker, Interchange, The Lab, Lighthouse, Res
 2. Extract the archive into your SPT folder. Two folders are added:
    - `BepInEx\plugins\Outrider3dReplay`
    - `SPT_Runtime\user\mods\Outrider3dReplay`
-3. Start the server, then the game, and play a raid.
+3. Fika headless: also copy `BepInEx\plugins\Outrider3dReplay` into the headless folder.
+4. Start the server, then the game, and play a raid.
 
 **To remove it,** delete those two folders. Its recordings are in `BepInEx\Outrider3dReplay\recordings`.
 
 ## Watch a raid
 
 While the SPT server runs, open its page, `https://127.0.0.1:6969`, and choose **Outrider 3D Replay**, or go straight to `https://127.0.0.1:6969/outrider3dreplay`. The browser warns about the certificate, because the SPT server makes its own.
+
+Choose **2D** or **3D** next to a raid. In 3D:
 
 | Input | Action |
 |---|---|
@@ -84,8 +89,7 @@ While the SPT server runs, open its page, `https://127.0.0.1:6969`, and choose *
 
 - All walls have the same height, windows are not shown, and high towers are cut off
 - Bots far away are recorded only every few seconds, so they may seem to walk through walls
-- The mod's own recorder has had little testing. Most raids so far were recorded by Outrider
-- Deleting a raid that Outrider recorded removes it from Outrider's page too
+- The mod's own recorder is new and has had little testing
 
 ## Reporting a problem
 

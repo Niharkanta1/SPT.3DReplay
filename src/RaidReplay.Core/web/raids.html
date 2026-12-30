@@ -24,7 +24,7 @@ dialog { border:1px solid var(--line); border-radius:12px; background:var(--surf
 </style>
 </head>
 <body>
-<header><div><a href="/">Server page</a><h1>3D Replay</h1><p id="total"></p></div>
+<header><div><a href="/">Server page</a><h1>Raid Replay</h1><p id="total"></p></div>
   <div class="tools" id="tools"><select id="map" aria-label="Map"></select><select id="order" aria-label="Order"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="long">Longest first</option><option value="big">Largest first</option></select>
     <select id="pick" aria-label="Select several raids"><option value="">Select...</option><option value="all">All raids shown</option><option value="week">Older than a week</option><option value="month">Older than a month</option><option value="short">Shorter than 5 minutes</option></select></div></header>
 <p id="message" role="status"></p>
@@ -59,10 +59,9 @@ function row(raid) {
   node.classList.toggle("on", box.checked);
   box.addEventListener("change", () => { box.checked ? chosen.add(raid.name) : chosen.delete(raid.name); node.classList.toggle("on", box.checked); showBar(); });
   const links = el("div", { class: "open" });
-  if (raid.shared && data.other) links.append(el("a", { href: `${data.other}/${raid.name}` }, "2D map"));
-  links.append(el("a", { href: `/outrider3dreplay/raids/${raid.name}`, class: "first" }, "Watch"));
+  links.append(el("a", { href: `/outrider3dreplay/2d/${raid.name}`, class: "first" }, "2D"), el("a", { href: `/outrider3dreplay/raids/${raid.name}`, class: "first" }, "3D"));
   node.append(data.mayDelete ? el("label", {}, box) : el("span"), el("div", { class: "picture" }, picture ? el("img", { src: picture, alt: "", loading: "lazy" }) : el("div", { class: "blank" })),
-    el("div", {}, el("b", {}, raid.title), el("small", {}, raid.day.toLocaleTimeString([], { timeStyle: "short" }) + (raid.model ? "" : ", tracks only: no 3D map yet"))),
+    el("div", {}, el("b", {}, raid.title), el("small", {}, raid.day.toLocaleTimeString([], { timeStyle: "short" }) + (raid.model ? "" : ", no map yet: tracks only"))),
     fact(raid.seconds ? length(raid.seconds) : "", "length"), fact(raid.bots ? String(raid.bots) : "", "bots"), fact(size(raid.bytes), "on disk"), links);
   return node;
 }
@@ -106,7 +105,7 @@ $("delete").addEventListener("click", () => {
   const list = picked();
   $("question").textContent = `Delete ${count(list.length)}?`;
   $("victims").replaceChildren(...list.map(raid => el("li", {}, `${raid.title}, ${when(raid)}`)));
-  $("warning").textContent = "This deletes their recordings for good." + (list.some(raid => raid.shared) ? " Outrider made some of them: they and their reports disappear from Outrider's raid page too." : "");
+  $("warning").textContent = "This deletes their recordings for good.";
   $("ask").showModal();
 });
 $("no").addEventListener("click", () => $("ask").close());

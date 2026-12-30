@@ -24,6 +24,7 @@ public sealed class Replay
     public List<Kill> Kills { get; } = [];
     public List<Mark> Marks { get; } = [];
     public List<Place> Places { get; } = [];
+    public List<Area> Areas { get; } = [];
 
     /// <summary>Time, bot, leader (0 for none).</summary>
     public List<float> Squads { get; } = [];
@@ -37,6 +38,9 @@ public sealed class Actor
     /// <summary>What the game calls it; empty in older recordings.</summary>
     public string Nick { get; set; } = "";
     public string Kind { get; set; } = "";
+
+    /// <summary>The game's own name of what it is, such as followerBully; empty for people.</summary>
+    public string Type { get; set; } = "";
     public bool You { get; set; }
 
     /// <summary>Personality and skill of a bot as Outrider recorded them; the page reads what it knows.</summary>
@@ -59,6 +63,10 @@ public sealed record Kill(float Time, int Victim, int By, string Cause);
 public sealed record Mark(float Time, int Actor, string Kind, string Text);
 
 public sealed record Place(float Time, string Kind, string Name, float X, float Y, float Z);
+
+/// <summary>Dangerous ground: "mines" or "snipers".</summary>
+/// <param name="Outline">X and Z of its corners, one after another.</param>
+public sealed record Area(string Kind, float[] Outline);
 
 public static class ReplayJson
 {

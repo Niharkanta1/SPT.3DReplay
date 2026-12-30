@@ -15,7 +15,10 @@ try {
     & $tool $Map scan
     $to = Join-Path $PSScriptRoot "maps\$Map"
     New-Item -ItemType Directory -Force -Path $to | Out-Null
-    Copy-Item "output\scan\$Map\*.jpg", "output\model\$Map\*" $to -Force
+    Copy-Item "output\scan\$Map\*.jpg", "output\scan\$Map\map.json", "output\model\$Map\*" $to -Force
+    $sheets = Join-Path $PSScriptRoot "maps-paper\$Map"
+    New-Item -ItemType Directory -Force -Path $sheets | Out-Null
+    Copy-Item "output\paper\$Map\*" $sheets -Force
     # The pictures show exactly the area of the model.
     $file = Join-Path $to 'model.json'
     $model = Get-Content $file -Raw | ConvertFrom-Json

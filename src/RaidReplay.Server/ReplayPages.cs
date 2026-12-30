@@ -21,13 +21,14 @@ public sealed class ReplayPages(HttpConfig http, ISptLogger<ReplayPages> logger)
 {
     public const string Root = "/outrider3dreplay";
     private const string Raids = Root + "/raids/";
-    private const string OutriderRaids = "/outrider/raids";
+    private const string FlatRaids = Root + "/2d/";
 
     /// <summary>Browsers let only pages of this server send this header.</summary>
     private const string OwnHeader = "X-Outrider3dReplay";
     private const int MostBytes = 1 << 20;
     private const string Data = Root + "/data/";
     private const string Models = Root + "/maps/";
+    private const string Paper = Root + "/paper/";
     private static readonly JsonSerializerOptions Lenient = new() { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
     private Library _library = new([], "");
     private bool _anybodyMayDelete;
@@ -42,7 +43,7 @@ public sealed class ReplayPages(HttpConfig http, ISptLogger<ReplayPages> logger)
         _anybodyMayDelete = own.DeleteRaidsFromOtherComputers;
         string[] folders = [game, .. own.MoreGameFolders ?? [], .. Read(Path.Combine(OwnFolder, "..", "Outrider", "config.json")).MoreGameFolders ?? []];
         _library = new Library([.. folders.Select(folder => Path.GetFullPath(Path.Combine(folder, "BepInEx"))).Distinct(StringComparer.OrdinalIgnoreCase)
-            .SelectMany(folder => new[] { new RaidFolder(Path.Combine(folder, "Outrider", "reports"), true), new RaidFolder(Path.Combine(folder, "Outrider3dReplay", "recordings"), false) })], Path.Combine(OwnFolder, "maps"));
+            .SelectMany(folder => new[] { Path.Combine(folder, "Outrider", "reports"), Path.Combine(folder, "Outrider3dReplay", "recordings") })], Path.Combine(OwnFolder, "maps"), Path.Combine(OwnFolder, "maps-paper"));
         logger.Info($"[{ModInfo.Name}] Watch your raids at https://{(http.Ip is "0.0.0.0" or "::" ? "127.0.0.1" : http.Ip)}:{http.Port}{Root}");
     }
 
@@ -55,10 +56,12 @@ public sealed class ReplayPages(HttpConfig http, ISptLogger<ReplayPages> logger)
         {
             await (context.Request.Method != "GET" ? context.Request.Method == "POST" && path == Raids + "delete" ? Delete(context, cancellationToken) : Refuse(context, 405, "This page can only be read.", cancellationToken) : path switch
             {
-                Root => Send(context, "text/html; charset=utf-8", Pages.List(_library.List(), MayDelete(context), _library.ModelOf, Models, Outrider), cancellationToken),
+                Root => Send(context, "text/html; charset=utf-8", Pages.List(_library.List(), MayDelete(context), _library.ModelOf, Models), cancellationToken),
                 _ when path.StartsWith(Raids, StringComparison.Ordinal) => ShowRaid(context, path[Raids.Length..], cancellationToken),
+                _ when path.StartsWith(FlatRaids, StringComparison.Ordinal) => ShowFlat(context, path[FlatRaids.Length..], cancellationToken),
                 _ when path.StartsWith(Data, StringComparison.Ordinal) => SendRaid(context, path[Data.Length..], cancellationToken),
-                _ when path.StartsWith(Models, StringComparison.Ordinal) => SendModel(context, path[Models.Length..], cancellationToken),
+                _ when path.StartsWith(Models, StringComparison.Ordinal) => SendPart(context, path[Models.Length..], _library.ModelFile, cancellationToken),
+                _ when path.StartsWith(Paper, StringComparison.Ordinal) => SendPart(context, path[Paper.Length..], _library.PaperSheet, cancellationToken),
                 _ => Refuse(context, 404, "There is no such page.", cancellationToken),
             });
         }
@@ -71,11 +74,13 @@ public sealed class ReplayPages(HttpConfig http, ISptLogger<ReplayPages> logger)
 
     private Task ShowRaid(HttpContext context, string raid, CancellationToken cancellationToken) =>
         _library.List().FirstOrDefault(entry => entry.Name == raid) is { } found
-            ? Send(context, "text/html; charset=utf-8", Pages.Replay(Data + found.Name, _library.ModelOf(found.Map) is { } model ? Models + model : null, Root, other: found.Shared && Outrider is { } outrider ? $"{outrider}/{found.Name}" : null), cancellationToken)
+            ? Send(context, "text/html; charset=utf-8", Pages.Replay(Data + found.Name, _library.ModelOf(found.Map) is { } model ? Models + model : null, Root, other: FlatRaids + found.Name), cancellationToken)
             : Refuse(context, 404, "This raid does not exist any more.", cancellationToken);
 
-    /// <summary>The address of Outrider's raids, or null when that mod is not installed.</summary>
-    private static string? Outrider => Directory.Exists(Path.Combine(OwnFolder, "..", "Outrider")) ? OutriderRaids : null;
+    private Task ShowFlat(HttpContext context, string raid, CancellationToken cancellationToken) =>
+        _library.List().FirstOrDefault(entry => entry.Name == raid) is { } found
+            ? Send(context, "text/html; charset=utf-8", Pages.Flat(Data + found.Name, _library.PicturesOf(found.Map) is { } pictures ? Models + pictures : null, _library.PaperOf(found.Map) is { } paper ? Paper + paper : null, Root, Raids + found.Name), cancellationToken)
+            : Refuse(context, 404, "This raid does not exist any more.", cancellationToken);
 
     /// <summary>A browser on this computer may also use its address in the network.</summary>
     private bool MayDelete(HttpContext context) =>
@@ -122,9 +127,9 @@ public sealed class ReplayPages(HttpConfig http, ISptLogger<ReplayPages> logger)
         return Send(context, "application/json", JsonSerializer.Serialize(replay, ReplayJson.Options), cancellationToken);
     }
 
-    private Task SendModel(HttpContext context, string name, CancellationToken cancellationToken)
+    private Task SendPart(HttpContext context, string name, Func<string, string, string?> find, CancellationToken cancellationToken)
     {
-        if (name.Split('/') is not [var map, var file] || _library.ModelFile(map, file) is not { } path)
+        if (name.Split('/') is not [var map, var file] || find(map, file) is not { } path)
         {
             return Refuse(context, 404, "There is no such file.", cancellationToken);
         }

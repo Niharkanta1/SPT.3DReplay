@@ -8,7 +8,7 @@ using UnityEngine;
 namespace RaidReplay.Plugin;
 
 /// <summary>
-/// Records raids for the replay when Outrider does not. It patches nothing and changes nothing in the game.
+/// Records raids for the replay. It patches nothing and changes nothing in the game.
 /// </summary>
 [BepInPlugin(ModInfo.Guid, ModInfo.PluginName, ModInfo.Version)]
 public sealed class ReplayPlugin : BasePlugin
@@ -17,7 +17,7 @@ public sealed class ReplayPlugin : BasePlugin
 
     public override void Load()
     {
-        ConfigEntry<bool> on = Config.Bind("Recording", "Record raids", true, "Records where everybody is, who shoots and who dies. Stays off by itself in raids that Outrider's Blackbox records.");
+        ConfigEntry<bool> on = Config.Bind("Recording", "Record raids", true, "Records where everybody is, what bots do, who shoots and who dies. Stays off by itself in raids that Outrider's Blackbox records.");
         ConfigEntry<int> keep = Config.Bind("Recording", "Recordings to keep", 30, new ConfigDescription("The oldest ones are deleted when a new raid starts.", new AcceptableValueRange<int>(1, 500)));
         Recorder = new RaidRecorder(on, keep, Log);
         ClassInjector.RegisterTypeInIl2Cpp<ReplayDriver>();

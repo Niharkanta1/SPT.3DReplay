@@ -37,6 +37,11 @@ internal sealed class RaidRecorder(ConfigEntry<bool> on, ConfigEntry<int> keep, 
         public float Written = -100;
         public bool Fighting;
         public int Leader;
+        public string Doing = "";
+        public bool Led;
+        public bool Healing;
+        public bool Looting;
+        public bool Described;
         public bool Here;
     }
 
@@ -49,6 +54,9 @@ internal sealed class RaidRecorder(ConfigEntry<bool> on, ConfigEntry<int> keep, 
     private bool _inRaid;
     private bool _warned;
     private bool _profileFailed;
+    private bool _markFailed;
+    private OutriderLink? _outrider;
+    private int _bots;
     private int _raids;
     private float _start;
     private float _next;
@@ -109,6 +117,7 @@ internal sealed class RaidRecorder(ConfigEntry<bool> on, ConfigEntry<int> keep, 
         _raids++;
         _seen.Clear();
         _shots.Clear();
+        _bots = 0;
         _start = Time.time;
         if (!on.Value)
         {
@@ -125,8 +134,12 @@ internal sealed class RaidRecorder(ConfigEntry<bool> on, ConfigEntry<int> keep, 
         _file = RecordingFile.Create($"{DateTime.Now:yyyyMMdd-HHmmss}-raid{_raids}-{map}", keep.Value);
         _file.Add($$"""{"t":"raid","version":"{{ModInfo.Version}}","map":"{{map}}","started":"{{DateTime.UtcNow:yyyy-MM-ddTHH:mm:ssZ}}"}""");
         _sounds = null;
-        WriteExits(world);
-        log.LogInfo("Recording this raid.");
+        _outrider = new OutriderLink(log);
+        Try("exits", () => WriteExits(world));
+        Try("ways to other maps", WritePassages);
+        Try("dangerous areas", WriteAreas);
+        Try("hot zones", WriteHotZones);
+        log.LogInfo(_outrider.Found ? "Recording this raid, with what Outrider knows about its bots." : "Recording this raid.");
     }
 
     /// <summary>Outrider keeps the file of the running raid open for itself, so nobody else can open it for writing.</summary>
@@ -153,6 +166,89 @@ internal sealed class RaidRecorder(ConfigEntry<bool> on, ConfigEntry<int> keep, 
         return false;
     }
 
+    /// <summary>A raid without them is still worth recording.</summary>
+    private void Try(string what, Action write)
+    {
+        try
+        {
+            write();
+        }
+        catch (Exception error)
+        {
+            log.LogWarning($"The recording has no {what}: {error.Message}");
+        }
+    }
+
+    /// <summary>The generic search of Unity may be missing from the compiled game, so this uses the plain one.</summary>
+    private static IEnumerable<T> All<T>()
+        where T : UnityEngine.Object
+    {
+        foreach (UnityEngine.Object found in UnityEngine.Object.FindObjectsByType(Il2CppType.Of<T>(), FindObjectsSortMode.None))
+        {
+            if (found != null && found.TryCast<T>() is { } item)
+            {
+                yield return item;
+            }
+        }
+    }
+
+    private void WritePassages()
+    {
+        foreach (TransitPoint passage in All<TransitPoint>())
+        {
+            if (passage.parameters is { active: true } about)
+            {
+                string key = about.target + " Name";
+                string name = LocalizationExtensions.Localized(key, (string)null!) is { Length: > 0 } known && known != key ? known : LocalizationExtensions.Localized(about.description ?? "", (string)null!) ?? "";
+                WritePlace("passage", name.Length > 0 ? name : "Another map", passage.transform.position);
+            }
+        }
+    }
+
+    /// <summary>Minefields and places where snipers shoot at everybody, as the outline of their box from above.</summary>
+    private void WriteAreas()
+    {
+        foreach (BorderZone zone in All<BorderZone>())
+        {
+            BoxCollider? box = zone.Collider != null ? zone.Collider : zone.GetComponent<BoxCollider>();
+            if (box == null)
+            {
+                continue;
+            }
+
+            Transform place = box.transform;
+            Vector3 centre = box.center, half = box.size / 2;
+            var corners = new List<(float X, float Z)>();
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 corner = place.TransformPoint(centre + new Vector3((i & 1) == 0 ? -half.x : half.x, (i & 2) == 0 ? -half.y : half.y, (i & 4) == 0 ? -half.z : half.z));
+                corners.Add((MathF.Round(corner.x, 1), MathF.Round(corner.z, 1)));
+            }
+
+            if (Ground.Outline(corners) is { Count: > 2 } outline)
+            {
+                Write($$"""{"t":"area","kind":"{{(zone.TryCast<SniperFiringZone>() is not null ? "snipers" : "mines")}}","outline":[{{string.Join(',', outline.Select(corner => $"{Number(corner.X)},{Number(corner.Z)}"))}}]""");
+            }
+        }
+    }
+
+    private void WriteHotZones()
+    {
+        if (_outrider?.HotZones() is not { Length: > 0 } list)
+        {
+            return;
+        }
+
+        using JsonDocument zones = JsonDocument.Parse(list);
+        foreach (JsonElement zone in zones.RootElement.EnumerateArray())
+        {
+            WritePlace("hot zone", zone.GetProperty("name").GetString() ?? "", new Vector3(zone.GetProperty("x").GetSingle(), zone.GetProperty("y").GetSingle(), zone.GetProperty("z").GetSingle()));
+        }
+    }
+
+    private void WritePlace(string kind, string name, Vector3 at) =>
+        Write($$"""{"t":"place","kind":"{{kind}}","name":{{JsonSerializer.Serialize(name)}},{{At(at)}}""");
+
     private void WriteExits(GameWorld world)
     {
         var exits = world.ExfiltrationController?.ExfiltrationPoints;
@@ -165,7 +261,7 @@ internal sealed class RaidRecorder(ConfigEntry<bool> on, ConfigEntry<int> keep, 
             }
 
             string known = LocalizationExtensions.Localized(name, (string)null!) is { Length: > 0 } text ? text : name;
-            Write($$"""{"t":"place","kind":"exit","name":{{JsonSerializer.Serialize(known)}},{{At(exit.transform.position)}}""");
+            WritePlace("exit", known, exit.transform.position);
         }
     }
 
@@ -182,7 +278,9 @@ internal sealed class RaidRecorder(ConfigEntry<bool> on, ConfigEntry<int> keep, 
         for (int i = 0; i < players.Count; i++)
         {
             Player player = players[i];
-            if (player == null)
+
+            // A headless client has a body of its own that nobody plays.
+            if (player == null || (Application.isBatchMode && player.IsYourPlayer))
             {
                 continue;
             }
@@ -194,6 +292,7 @@ internal sealed class RaidRecorder(ConfigEntry<bool> on, ConfigEntry<int> keep, 
                 _seen[id] = seen = new Seen(player, player.IsAI);
                 if (seen.Bot)
                 {
+                    _bots++;
                     Write($$"""{"t":"spawn","bot":{{id}},"body":{{id}},"type":"{{player.Profile?.Info?.Settings?.Role.ToString() ?? "unknown"}}","name":{{NameOf(player)}}""");
                     WriteProfile(player);
                 }
@@ -203,11 +302,22 @@ internal sealed class RaidRecorder(ConfigEntry<bool> on, ConfigEntry<int> keep, 
             Vector3 place = player.Position;
             BotOwner? owner = seen.Bot ? player.AIData?.BotOwner : null;
             bool fighting = owner != null && owner.Memory is { HaveEnemy: true };
-            if ((place - seen.Place).sqrMagnitude > 0.16f || fighting != seen.Fighting || now - seen.Written > Still)
+            (string doing, bool led) = owner != null ? Doing(id, owner) : ("", false);
+            if (owner != null)
             {
-                (seen.Place, seen.Fighting, seen.Written) = (place, fighting, now);
+                WriteMarks(id, owner, seen, doing, led);
+                if (!seen.Described && _outrider?.Character(id) is { Length: > 0 } character)
+                {
+                    seen.Described = true;
+                    Write($$"""{"t":"character","bot":{{id}},{{character}}""");
+                }
+            }
+
+            if ((place - seen.Place).sqrMagnitude > 0.16f || fighting != seen.Fighting || doing != seen.Doing || led != seen.Led || now - seen.Written > Still)
+            {
+                (seen.Place, seen.Fighting, seen.Doing, seen.Led, seen.Written) = (place, fighting, doing, led, now);
                 Write(seen.Bot
-                    ? $$"""{"t":"at","bot":{{id}},"enemy":{{(fighting ? "true" : "false")}},{{At(place)}}"""
+                    ? $$"""{"t":"at","bot":{{id}},"enemy":{{(fighting ? "true" : "false")}}{{(led ? ",\"led\":true" : "")}},"doing":{{JsonSerializer.Serialize(doing)}},{{At(place)}}"""
                     : $$"""{"t":"player","player":{{id}},"you":{{(player.IsYourPlayer ? "true" : "false")}}{{(first ? $",\"name\":{NameOf(player)}" : "")}},{{At(place)}}""");
             }
 
@@ -243,6 +353,48 @@ internal sealed class RaidRecorder(ConfigEntry<bool> on, ConfigEntry<int> keep, 
         {
             log.LogError($"The recording of this raid stopped: {error}");
             Close();
+        }
+    }
+
+    /// <returns>What a bot does, and whether Outrider makes it do that.</returns>
+    private (string Text, bool Led) Doing(int id, BotOwner owner)
+    {
+        if (_outrider?.Doing(id) is { Length: > 0 } own)
+        {
+            return (own, true);
+        }
+
+        return owner.Brain is { } brain ? ($"{brain.BaseBrain?.CurLayer?.Name() ?? "no behaviour"} / {brain.Agent?.LastNode ?? "none"}", false) : ("", false);
+    }
+
+    /// <summary>One mark when a bot begins to heal or to search something.</summary>
+    private void WriteMarks(int id, BotOwner owner, Seen seen, string doing, bool led)
+    {
+        try
+        {
+            bool surgery = owner.Medecine?.SurgicalKit is { Using: true };
+            bool healing = surgery || owner.Medecine?.FirstAid is { Using: true };
+            if (healing && !seen.Healing)
+            {
+                Write($$"""{"t":"mark","bot":{{id}},"kind":"heal","text":"{{(surgery ? "surgery" : "first aid")}}""" + "\"");
+            }
+
+            bool body = doing.EndsWith("/ deadBody", StringComparison.Ordinal) || (led && doing.StartsWith("Magpie", StringComparison.Ordinal));
+            bool looting = body || doing.EndsWith("/ goToLootPointNode", StringComparison.Ordinal);
+            if (looting && !seen.Looting)
+            {
+                Write($$"""{"t":"mark","bot":{{id}},"kind":"loot","text":"{{(body ? "goes to loot a body" : "goes to a loot point")}}""" + "\"");
+            }
+
+            (seen.Healing, seen.Looting) = (healing, looting);
+        }
+        catch (Exception error)
+        {
+            if (!_markFailed)
+            {
+                _markFailed = true;
+                log.LogWarning($"Not every treatment is recorded: {error.Message}");
+            }
         }
     }
 
@@ -401,7 +553,7 @@ internal sealed class RaidRecorder(ConfigEntry<bool> on, ConfigEntry<int> keep, 
         _seen.Clear();
         if (file is not null)
         {
-            file.Close();
+            file.Close(FormattableString.Invariant($"length: {Now():F0} s\nBots spawned: {_bots}\n"));
             log.LogInfo("The recording is complete.");
         }
     }
