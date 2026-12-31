@@ -113,9 +113,30 @@ Choose **2D** or **3D** next to a raid. In 3D:
 - Bots far away are recorded only every few seconds, so they may seem to walk through walls
 - The mod's own recorder is new and has had little testing
 
-## Reporting a problem
+## How to report a bug
 
-Send me `BepInEx\LogOutput.log` and the recording of the raid, with the map and what you saw.
+Do this **before you start the game again**, because the next start replaces the log.
+
+1. Open `https://127.0.0.1:6969/outrider3dreplay` on the computer that runs the server.
+2. Open the raid and go to the moment where the problem shows.
+3. Press **Bug report**. You get one zip file with the recording, the reports, the log, the settings and your mod versions.
+4. Post the zip and say what you expected and what happened instead.
+
+The zip takes IP addresses, your Windows user name and the names of players out. Look through it anyway, because other mods can write anything into the log.
+
+**If the page does not open or the raid is missing from the list,** send these instead:
+
+- `BepInEx\LogOutput.log`
+- the newest recording from `BepInEx\Outrider3dReplay\recordings`, if there is one
+- what the browser shows, as a screenshot
+
+**Please also write:** the map, the time in the raid, 2D or 3D, your browser, and whether you play solo, as Fika host or with a headless client.
+
+**Before you post a log:** with Fika it can contain your public IP address, and it may show your Windows user name. Search for both and remove them.
+
+Post it on [GitHub](https://github.com/Niharkanta1/SPT.3DReplay/issues), one report per problem, or in the comments on this page.
+
+A bot that behaves oddly belongs to [Outrider](https://github.com/Niharkanta1/SPT.Outrider/issues), a wrong map picture belongs here.
 
 ## Privacy
 
