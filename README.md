@@ -14,6 +14,9 @@ Open `https://127.0.0.1:6969/outrider3dreplay` while the server runs, or the car
 The 2D page has a realistic and a paper map with all floors, a kill list, a timeline of what each bot did, a heatmap, and exits,
 minefields and sniper zones. Drag to move, use the wheel to zoom.
 
+Both pages name buildings, streets and landmarks ("Names of places", "Places"); smaller names appear when you zoom in. They lie in
+`maps/<map>/labels.json`, copied from `labels` in the project PaperMaps.
+
 In 3D:
 
 | Input | What it does |
@@ -36,6 +39,21 @@ floor than the one shown are pale. A cross is a death. Click a kill to see its l
 - Bots far away are recorded every few seconds, so they may walk through walls.
 - Raids can be selected and deleted in the list, only on the computer of the server (`deleteRaidsFromOtherComputers` in `config.json`).
   It deletes old recordings of Outrider too.
+
+## Raids with a headless client
+
+Your game and the headless client both record, so the raid is in the list twice. The recording of the headless client knows more: what each
+bot does, its squad and its character. For that, name its folder in `moreGameFolders`.
+
+## Reporting an error
+
+**Bug report** in the list and on both pages saves one zip file: the recording, Outrider's report, the game log and settings (also of a
+headless client named in `moreGameFolders`), problems from the server log, and the versions of all mods. On the 2D and 3D pages it also
+notes the moment you are looking at, so go to the place where the error shows first. Make it before you start the game again, because
+the game then replaces its log.
+
+IP addresses, the names of your computer and Windows user, and names of real players are taken out. Look through the file before
+you post it, because other mods can write anything into the log. It works only in a browser on the computer of the server.
 
 ## Layout
 

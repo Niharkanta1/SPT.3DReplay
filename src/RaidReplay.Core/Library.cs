@@ -1,11 +1,17 @@
+using System.Collections.Concurrent;
 using System.Globalization;
+using System.IO.Compression;
 using System.Text.RegularExpressions;
 
 namespace RaidReplay.Core;
 
 /// <param name="Bytes">Size of all its files together.</param>
 /// <param name="Seconds">Length, or 0 when no report tells it.</param>
-public sealed record RaidEntry(string Name, DateTime Started, string Map, long Bytes, bool Model, float Seconds, int Bots);
+public sealed record RaidEntry(string Name, DateTime Started, string Map, long Bytes, bool Model, float Seconds, int Bots)
+{
+    /// <summary>Whose raid it was. The recording of a headless client has everybody who played.</summary>
+    public IReadOnlyList<string> Players { get; init; } = [];
+}
 
 /// <param name="Failed">Raids that still have files, for example because one is being recorded.</param>
 public sealed record RaidRemoval(int Deleted, long Bytes, IReadOnlyList<string> Failed);
@@ -16,18 +22,27 @@ public sealed partial class Library(IReadOnlyList<string> recordings, string map
     [GeneratedRegex(@"^((\d{8}-\d{6})-raid\d+-([A-Za-z0-9_]+))\.jsonl(\.gz)?$")]
     private static partial Regex Recording();
 
-    [GeneratedRegex(@"^(model\.json|map\.json|(outside|floor-?\d+)\.(jpg|heights\.gz|kinds\.gz|plan\.gz))$")]
+    [GeneratedRegex(@"^(model\.json|map\.json|labels\.json|(outside|floor-?\d+)\.(jpg|heights\.gz|kinds\.gz|plan\.gz))$")]
     private static partial Regex ModelFile();
 
     [GeneratedRegex(@"^(map\.json|(outside|floor-?\d+)\.jpg)$")]
     private static partial Regex PaperFile();
+
+    [GeneratedRegex(@"""time""\s*:\s*(\d+)")]
+    private static partial Regex Time();
+
+    /// <summary>Everybody is in the raid by then. Reading on would take too long for a list.</summary>
+    private const int NamesWithin = 60;
+
+    /// <summary>A finished recording does not change, so its names are read once.</summary>
+    private readonly ConcurrentDictionary<string, IReadOnlyList<string>> _players = [];
 
     [GeneratedRegex("^[a-z0-9_]+$")]
     private static partial Regex MapName();
 
     /// <summary>Newest first.</summary>
     public IReadOnlyList<RaidEntry> List() =>
-        [.. Files().Select(found => new RaidEntry(found.Name, found.Started, found.Map, FilesOf(found.Name).Sum(Size), ModelOf(found.Map) is not null, 0, 0)).DistinctBy(raid => raid.Name).OrderByDescending(raid => raid.Started).Select(AddFacts)];
+        [.. Files().Select(found => new RaidEntry(found.Name, found.Started, found.Map, FilesOf(found.Name).Sum(Size), ModelOf(found.Map) is not null, 0, 0)).DistinctBy(raid => raid.Name).OrderByDescending(raid => raid.Started).Select(AddFacts).Select(raid => raid with { Players = PlayersOf(raid.Name) })];
 
     /// <returns>The file of a raid, or null.</returns>
     public string? Find(string raid) => Files().Where(found => found.Name == raid).Select(found => found.File.FullName).FirstOrDefault();
@@ -126,6 +141,59 @@ public sealed partial class Library(IReadOnlyList<string> recordings, string map
         }
 
         return raid;
+    }
+
+    private IReadOnlyList<string> PlayersOf(string raid)
+    {
+        if (_players.TryGetValue(raid, out IReadOnlyList<string>? known))
+        {
+            return known;
+        }
+
+        try
+        {
+            if (Find(raid) is not { } file)
+            {
+                return [];
+            }
+
+            IReadOnlyList<string> names = ReadPlayers(file);
+            if (file.EndsWith(".gz", StringComparison.OrdinalIgnoreCase))
+            {
+                _players[raid] = names;
+            }
+
+            return names;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return []; // It is being recorded, or broken.
+        }
+    }
+
+    private static IReadOnlyList<string> ReadPlayers(string file)
+    {
+        using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using Stream plain = file.EndsWith(".gz", StringComparison.OrdinalIgnoreCase) ? new GZipStream(stream, CompressionMode.Decompress) : stream;
+        using var reader = new StreamReader(plain);
+        var names = new List<string>();
+        while (reader.ReadLine() is { } line && !(Time().Match(line) is { Success: true } time && int.TryParse(time.Groups[1].Value, out int second) && second > NamesWithin))
+        {
+            if (Cleaner.PlayerIn(line) is not { Length: > 0 } name)
+            {
+                continue;
+            }
+
+            // Recordings of 0.7.0 call bots players when somebody joined a raid, so the own name decides.
+            if (line.Contains("\"you\":true", StringComparison.Ordinal))
+            {
+                return [name];
+            }
+
+            names.Add(name);
+        }
+
+        return [.. names.Distinct()];
     }
 
     private IEnumerable<(string Name, DateTime Started, string Map, FileInfo File)> Files()

@@ -141,6 +141,15 @@ public sealed class LibraryTests : IDisposable
     public void Dispose() => Directory.Delete(_folder, true);
 
     [Fact]
+    public void Raids_tell_whose_they_were()
+    {
+        File.WriteAllText(Path.Combine(_folder, "20261229-174335-raid1-Woods.jsonl"), "{\"t\":\"player\",\"player\":3,\"you\":false,\"name\":\"Bot\",\"time\":0}\n{\"t\":\"player\",\"player\":1,\"you\":true,\"name\":\"DevUser\",\"time\":0}\n");
+        File.WriteAllText(Path.Combine(_folder, "20261229-164335-raid1-Woods.jsonl"), "{\"t\":\"player\",\"you\":false,\"name\":\"Ann\",\"time\":1}\n{\"t\":\"spawn\",\"name\":\"Ivan\",\"time\":2}\n{\"t\":\"player\",\"you\":false,\"name\":\"Bob\",\"time\":3.5}\n{\"t\":\"at\",\"time\":61}\n{\"t\":\"player\",\"you\":false,\"name\":\"Late\",\"time\":62}\n");
+        File.WriteAllText(Path.Combine(_folder, "20261229-154335-raid1-Woods.jsonl.gz"), "broken");
+        Assert.Equal(["DevUser", "Ann,Bob", ""], new Library([_folder], "").List().Select(raid => string.Join(',', raid.Players)));
+    }
+
+    [Fact]
     public void Only_known_files_are_found()
     {
         string maps = Path.Combine(_folder, "maps");
@@ -161,6 +170,9 @@ public sealed class LibraryTests : IDisposable
         Assert.Null(library.Find("other"));
         Assert.Null(library.Find("../20261229-174335-raid1-Sandbox_high"));
         Assert.NotNull(library.ModelFile("sandbox", "model.json"));
+        Assert.Null(library.ModelFile("sandbox", "labels.json"));
+        File.WriteAllText(Path.Combine(maps, "sandbox", "labels.json"), "{}");
+        Assert.NotNull(library.ModelFile("sandbox", "labels.json"));
         Assert.Null(library.ModelFile("sandbox", "../secret.txt"));
         Assert.Null(library.ModelFile("..", "model.json"));
         Assert.Equal(("sandbox", null, null), (library.PaperOf("Sandbox_high"), library.PaperOf("Interchange"), library.PicturesOf("Sandbox_high")));
@@ -213,5 +225,8 @@ public class PageTests
         string flat = Pages.Flat("/data/</script><b>", "/maps/sandbox", null, "/home", "/raids/x");
         Assert.DoesNotContain("</script><b>", flat);
         Assert.DoesNotContain("__DATA__", flat);
+        Assert.DoesNotContain("/*NAMES*/", flat);
+        Assert.Contains("function chooseNames", flat);
+        Assert.Contains("function chooseNames", page);
     }
 }

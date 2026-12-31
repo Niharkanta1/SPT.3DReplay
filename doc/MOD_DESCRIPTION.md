@@ -10,7 +10,7 @@
 | Category | Tools, or the closest one on the Forge |
 | Source code | https://github.com/Niharkanta1/SPT.3DReplay |
 | License | MIT |
-| Version | 0.6.0 |
+| Version | 0.8.3 |
 | SPT version | `~5.0.0` |
 | Fika | Records on the host or solo. Not tested in a full Fika raid yet |
 | Dependencies | None |
@@ -33,13 +33,15 @@ It works **on its own** and records raids itself. If you also use **Outrider**, 
 
 - **2D:** a map from above with all floors, realistic or drawn on paper, with a timeline of what each bot did, a heatmap, exits, minefields and sniper zones
 - **3D:** maps with buildings, rooms, trees and floors, made from scans of the game
+- Names of buildings, streets, shops and landmarks, more of them as you zoom in
 - Switch between 2D and 3D at any moment
 - Players, PMCs, scavs, bosses and guards, with simple names or their names in the game
 - Shots, deaths and a kill list. Click a kill to see its last seconds
 - Show one floor, all floors, or the outside. Figures behind walls shine through
 - Follow anybody, and change the playback speed
 - Level, gear and skills of each bot, and what it was doing
-- A list of all raids, where you can delete the ones you no longer want
+- A list of all raids, to filter by player (profile) and map, where you can delete the ones you no longer want
+- **Bug report:** one click saves a raid with its reports, logs, settings and mod versions as one zip file, for reporting errors of Outrider or of this mod. IP addresses, your Windows user name and names of players are taken out
 
 ## Maps
 

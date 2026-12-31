@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Reflection;
 using System.Text.Json;
@@ -13,7 +14,7 @@ using SPTarkov.Server.Core.Servers.Http;
 namespace RaidReplay.Server;
 
 /// <summary>
-/// Shows the pages in the browser, and deletes raids. Deleting works only from the computer of the server, unless the settings
+/// Shows the pages in the browser, makes bug reports and deletes raids. Reports, which hold logs, are only for the computer of the server. Deleting works only from the computer of the server, unless the settings
 /// say otherwise, and never from a page of another site.
 /// </summary>
 [Injectable(InjectionType.Singleton)]
@@ -27,10 +28,12 @@ public sealed class ReplayPages(HttpConfig http, ISptLogger<ReplayPages> logger)
     private const string OwnHeader = "X-Outrider3dReplay";
     private const int MostBytes = 1 << 20;
     private const string Data = Root + "/data/";
+    private const string Export = Root + "/export/";
     private const string Models = Root + "/maps/";
     private const string Paper = Root + "/paper/";
     private static readonly JsonSerializerOptions Lenient = new() { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
     private Library _library = new([], "");
+    private BugReport _reports = new([], "", "");
     private bool _anybodyMayDelete;
 
     private static string OwnFolder => Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!;
@@ -42,7 +45,9 @@ public sealed class ReplayPages(HttpConfig http, ISptLogger<ReplayPages> logger)
         Settings own = Read(Path.Combine(OwnFolder, "config.json"));
         _anybodyMayDelete = own.DeleteRaidsFromOtherComputers;
         string[] folders = [game, .. own.MoreGameFolders ?? [], .. Read(Path.Combine(OwnFolder, "..", "Outrider", "config.json")).MoreGameFolders ?? []];
-        _library = new Library([.. folders.Select(folder => Path.GetFullPath(Path.Combine(folder, "BepInEx"))).Distinct(StringComparer.OrdinalIgnoreCase)
+        string[] games = [.. folders.Select(folder => Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder))).Distinct(StringComparer.OrdinalIgnoreCase)];
+        _reports = new BugReport(games, Path.GetFullPath(Path.Combine(OwnFolder, "..")), Path.GetFullPath(Path.Combine(OwnFolder, "..", "..", "logs", "spt")));
+        _library = new Library([.. games.Select(folder => Path.Combine(folder, "BepInEx"))
             .SelectMany(folder => new[] { Path.Combine(folder, "Outrider", "reports"), Path.Combine(folder, "Outrider3dReplay", "recordings") })], Path.Combine(OwnFolder, "maps"), Path.Combine(OwnFolder, "maps-paper"));
         logger.Info($"[{ModInfo.Name}] Watch your raids at https://{(http.Ip is "0.0.0.0" or "::" ? "127.0.0.1" : http.Ip)}:{http.Port}{Root}");
     }
@@ -56,9 +61,10 @@ public sealed class ReplayPages(HttpConfig http, ISptLogger<ReplayPages> logger)
         {
             await (context.Request.Method != "GET" ? context.Request.Method == "POST" && path == Raids + "delete" ? Delete(context, cancellationToken) : Refuse(context, 405, "This page can only be read.", cancellationToken) : path switch
             {
-                Root => Send(context, "text/html; charset=utf-8", Pages.List(_library.List(), MayDelete(context), _library.ModelOf, Models), cancellationToken),
+                Root => Send(context, "text/html; charset=utf-8", Pages.List(_library.List(), MayDelete(context), _library.ModelOf, Models, IsHere(context) ? Export : null), cancellationToken),
                 _ when path.StartsWith(Raids, StringComparison.Ordinal) => ShowRaid(context, path[Raids.Length..], cancellationToken),
                 _ when path.StartsWith(FlatRaids, StringComparison.Ordinal) => ShowFlat(context, path[FlatRaids.Length..], cancellationToken),
+                _ when path.StartsWith(Export, StringComparison.Ordinal) => SendReport(context, path[Export.Length..], cancellationToken),
                 _ when path.StartsWith(Data, StringComparison.Ordinal) => SendRaid(context, path[Data.Length..], cancellationToken),
                 _ when path.StartsWith(Models, StringComparison.Ordinal) => SendPart(context, path[Models.Length..], _library.ModelFile, cancellationToken),
                 _ when path.StartsWith(Paper, StringComparison.Ordinal) => SendPart(context, path[Paper.Length..], _library.PaperSheet, cancellationToken),
@@ -74,17 +80,44 @@ public sealed class ReplayPages(HttpConfig http, ISptLogger<ReplayPages> logger)
 
     private Task ShowRaid(HttpContext context, string raid, CancellationToken cancellationToken) =>
         _library.List().FirstOrDefault(entry => entry.Name == raid) is { } found
-            ? Send(context, "text/html; charset=utf-8", Pages.Replay(Data + found.Name, _library.ModelOf(found.Map) is { } model ? Models + model : null, Root, other: FlatRaids + found.Name), cancellationToken)
+            ? Send(context, "text/html; charset=utf-8", Pages.Replay(Data + found.Name, _library.ModelOf(found.Map) is { } model ? Models + model : null, Root, other: FlatRaids + found.Name, export: ExportOf(context, found.Name)), cancellationToken)
             : Refuse(context, 404, "This raid does not exist any more.", cancellationToken);
 
     private Task ShowFlat(HttpContext context, string raid, CancellationToken cancellationToken) =>
         _library.List().FirstOrDefault(entry => entry.Name == raid) is { } found
-            ? Send(context, "text/html; charset=utf-8", Pages.Flat(Data + found.Name, _library.PicturesOf(found.Map) is { } pictures ? Models + pictures : null, _library.PaperOf(found.Map) is { } paper ? Paper + paper : null, Root, Raids + found.Name), cancellationToken)
+            ? Send(context, "text/html; charset=utf-8", Pages.Flat(Data + found.Name, _library.PicturesOf(found.Map) is { } pictures ? Models + pictures : null, _library.PaperOf(found.Map) is { } paper ? Paper + paper : null, Root, Raids + found.Name, ExportOf(context, found.Name)), cancellationToken)
             : Refuse(context, 404, "This raid does not exist any more.", cancellationToken);
 
+    private static string? ExportOf(HttpContext context, string raid) => IsHere(context) ? Export + raid : null;
+
+    private async Task SendReport(HttpContext context, string raid, CancellationToken cancellationToken)
+    {
+        if (!IsHere(context))
+        {
+            await Refuse(context, 403, "Bug reports hold logs, so they can be made only on the computer of the server.", cancellationToken);
+            return;
+        }
+
+        if (_library.List().FirstOrDefault(entry => entry.Name == raid) is not { } found || _library.Find(raid) is not { } file)
+        {
+            await Refuse(context, 404, "This raid does not exist any more.", cancellationToken);
+            return;
+        }
+
+        float? moment = float.TryParse(context.Request.Query["t"], NumberStyles.Float, CultureInfo.InvariantCulture, out float second) && second is >= 0 and < 100_000 ? second : null;
+        byte[] report = await Task.Run(() => _reports.Make(found, file, moment), cancellationToken);
+        context.Response.ContentType = "application/zip";
+        context.Response.Headers.CacheControl = "no-store";
+        context.Response.Headers.ContentDisposition = $"attachment; filename=\"bug-report-{raid}.zip\"";
+        context.Response.ContentLength = report.Length;
+        await context.Response.Body.WriteAsync(report, cancellationToken);
+    }
+
+    private bool MayDelete(HttpContext context) => _anybodyMayDelete || IsHere(context);
+
     /// <summary>A browser on this computer may also use its address in the network.</summary>
-    private bool MayDelete(HttpContext context) =>
-        _anybodyMayDelete || (context.Connection.RemoteIpAddress is { } from && (IPAddress.IsLoopback(from) || from.Equals(context.Connection.LocalIpAddress)));
+    private static bool IsHere(HttpContext context) =>
+        (context.Connection.RemoteIpAddress is { } from && (IPAddress.IsLoopback(from) || from.Equals(context.Connection.LocalIpAddress)));
 
     private async Task Delete(HttpContext context, CancellationToken cancellationToken)
     {

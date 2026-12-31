@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using BepInEx.Configuration;
 using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
 using Comfort.Common;
 using EFT;
 using EFT.Interactive;
@@ -23,6 +24,10 @@ internal sealed class RaidRecorder(ConfigEntry<bool> on, ConfigEntry<int> keep, 
     /// <summary>A burst becomes a few lines.</summary>
     private const float SameBurst = 0.25f;
     private const float FarthestShot = 300;
+
+    /// <summary>Fika puts all real players into this group.</summary>
+    private const string RealPlayers = "Fika";
+    private const string HeadlessMod = "com.fika.headless";
     private static readonly EquipmentSlot[] Slots =
     [
         EquipmentSlot.FirstPrimaryWeapon, EquipmentSlot.SecondPrimaryWeapon, EquipmentSlot.Holster, EquipmentSlot.ArmorVest, EquipmentSlot.TacticalVest,
@@ -51,6 +56,7 @@ internal sealed class RaidRecorder(ConfigEntry<bool> on, ConfigEntry<int> keep, 
     private RecordingFile? _file;
     private GlobalEventDispatcher? _sounds;
     private GlobalEventDispatcher.SoundDelegate? _listener;
+    private readonly bool _headless = IL2CPPChainloader.Instance.Plugins.ContainsKey(HeadlessMod);
     private bool _inRaid;
     private bool _warned;
     private bool _profileFailed;
@@ -97,7 +103,7 @@ internal sealed class RaidRecorder(ConfigEntry<bool> on, ConfigEntry<int> keep, 
     }
 
     /// <returns>The world while a raid runs, not in the hideout and not while loading.</returns>
-    private static GameWorld? Raid()
+    private GameWorld? Raid()
     {
         if (!Singleton<GameWorld>.Instantiated || !Singleton<AbstractGame>.Instantiated)
         {
@@ -106,7 +112,7 @@ internal sealed class RaidRecorder(ConfigEntry<bool> on, ConfigEntry<int> keep, 
 
         GameWorld world = Singleton<GameWorld>.Instance;
         AbstractGame game = Singleton<AbstractGame>.Instance;
-        return world != null && game != null && game.Status == GameStatus.Started && world.MainPlayer != null
+        return world != null && game != null && game.Status == GameStatus.Started && (_headless || world.MainPlayer != null)
             && !string.Equals(world.LocationId, "hideout", StringComparison.OrdinalIgnoreCase)
             && game.TryCast<HideoutGame>() is null && game.TryCast<NarrateGame>() is null ? world : null;
     }
@@ -279,8 +285,8 @@ internal sealed class RaidRecorder(ConfigEntry<bool> on, ConfigEntry<int> keep, 
         {
             Player player = players[i];
 
-            // A headless client has a body of its own that nobody plays.
-            if (player == null || (Application.isBatchMode && player.IsYourPlayer))
+            // A headless client can have a body of its own that nobody plays.
+            if (player == null || (_headless && player.IsYourPlayer))
             {
                 continue;
             }
@@ -289,7 +295,7 @@ internal sealed class RaidRecorder(ConfigEntry<bool> on, ConfigEntry<int> keep, 
             bool first = !_seen.TryGetValue(id, out Seen? seen);
             if (seen is null)
             {
-                _seen[id] = seen = new Seen(player, player.IsAI);
+                _seen[id] = seen = new Seen(player, IsBot(player));
                 if (seen.Bot)
                 {
                     _bots++;
@@ -355,6 +361,9 @@ internal sealed class RaidRecorder(ConfigEntry<bool> on, ConfigEntry<int> keep, 
             Close();
         }
     }
+
+    /// <summary>For somebody who joined a raid of Fika the bots run on another computer, and the game does not call them bots.</summary>
+    private static bool IsBot(Player player) => player.IsAI || !(player.IsYourPlayer || player.GroupId == RealPlayers);
 
     /// <returns>What a bot does, and whether Outrider makes it do that.</returns>
     private (string Text, bool Led) Doing(int id, BotOwner owner)
@@ -466,7 +475,7 @@ internal sealed class RaidRecorder(ConfigEntry<bool> on, ConfigEntry<int> keep, 
                 return null;
             }
 
-            string killer = body.LastAggressor is { } other ? $"{(other.IsAI ? other.Profile?.Info?.Settings?.Role.ToString() : "Player")} (player {other.Id})" : "nobody known";
+            string killer = body.LastAggressor is { } other ? $"{((other.TryCast<Player>() is { } person ? IsBot(person) : other.IsAI) ? other.Profile?.Info?.Settings?.Role.ToString() : "Player")} (player {other.Id})" : "nobody known";
             return $"{body.LastDamageType} by {killer}, {body.LastDamagedBodyPart}";
         }
         catch (Exception)

@@ -11,7 +11,7 @@
 body { margin:0 auto; padding:16px 20px 40px; max-width:1720px; background:var(--page); color:var(--text); font:14px/1.45 "Segoe UI", system-ui, sans-serif; }
 h1 { font-size:24px; font-weight:650; margin:0; line-height:1.2; } h2 { font-size:15px; margin:0 0 10px; } p { margin:4px 0 0; color:var(--muted); }
 section, details.more { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:16px; margin-top:14px; min-width:0; }
-a { color:var(--outrider); } header { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px 40px; justify-content:space-between; } #home { display:inline-block; margin-bottom:4px; margin-right:14px; } #other { display:inline-block; padding:3px 12px; border-radius:6px; background:var(--outrider); color:#fff; text-decoration:none; font-weight:600; }
+a { color:var(--outrider); } header { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px 40px; justify-content:space-between; } #home { display:inline-block; margin-bottom:4px; margin-right:14px; } #export { margin-left:14px; } #other { display:inline-block; padding:3px 12px; border-radius:6px; background:var(--outrider); color:#fff; text-decoration:none; font-weight:600; }
 .tiles { display:flex; flex-wrap:wrap; gap:8px 28px; } .tile b { display:block; font-size:20px; font-weight:650; line-height:1.2; font-variant-numeric:tabular-nums; } .tile span { color:var(--muted); font-size:13px; }
 .legend { display:flex; flex-wrap:wrap; gap:4px 16px; color:var(--muted); margin-bottom:8px; } .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; }
 svg { display:block; width:100%; } svg text { fill:var(--muted); font-size:11px; } svg .name { fill:var(--text); }
@@ -34,6 +34,7 @@ button, select { font:inherit; color:inherit; background:var(--raised); border:1
 #profile dl { display:grid; grid-template-columns:auto 1fr; gap:3px 14px; margin:0; } #profile dt { color:var(--muted); } #profile dd { margin:0; text-align:right; }
 @media (max-width:980px) { .stage { grid-template-columns:minmax(0,1fr); height:auto; } .mapBox { min-height:62vh; } .stage aside { height:420px; } }
 
+svg text.place { fill:#ffe9b0; font-weight:600; text-anchor:middle; paint-order:stroke; stroke:#000c; stroke-width:3px; stroke-linejoin:round; pointer-events:none; } svg text.place.s1 { font-size:15px; } svg text.place.s2 { font-size:13px; } svg text.place.s3 { font-size:12px; } svg text.place.street { fill:#dcdcdc; font-weight:400; font-style:italic; } #mapNames.ink text.place { fill:#1a2a6b; stroke:#f6e8c4e0; }
 svg text.onMap { fill:#fff; font-size:12px; paint-order:stroke; stroke:#000; stroke-width:3px; pointer-events:none; } .icon { display:inline-block; width:16px; height:16px; vertical-align:-3px; margin-right:5px; } #sideLegend { margin:10px 0 0; }
 .heatBar { display:inline-block; width:90px; height:10px; border-radius:3px; vertical-align:middle; background:linear-gradient(90deg,#5c2400,#e06a10,#ffe9b0); }
 tr.heading td { font-weight:600; padding-top:14px; } .scroll { max-height:440px; overflow:auto; } table { width:100%; border-collapse:collapse; } th,td { text-align:left; padding:5px 10px 5px 0; border-bottom:1px solid var(--line); vertical-align:top; }
@@ -45,10 +46,10 @@ summary { cursor:pointer; color:var(--muted); } details.more > summary { font-si
 </head>
 <body>
 <p id="note" role="status">Loading the raid...</p>
-<header hidden><div><a id="home" hidden>All raids</a><a id="other" hidden>Watch in 3D</a><h1 id="title"></h1><p id="subtitle"></p></div><div class="tiles" id="tiles"></div></header>
+<header hidden><div><a id="home" hidden>All raids</a><a id="other" hidden>Watch in 3D</a><a id="export" title="Saves one file with the recording, reports, logs and settings of this raid, to attach to a bug report. Addresses, the Windows user and names of players are taken out." download hidden>Bug report</a><h1 id="title"></h1><p id="subtitle"></p></div><div class="tiles" id="tiles"></div></header>
 <div class="stage" hidden>
   <section aria-label="The raid from above">
-    <div class="mapBox"><svg id="map" role="img" aria-label="Bots and players from above"><defs id="mapPens"></defs><g id="mapBack"></g><g id="mapAreas"></g><g id="mapHeat"></g><g id="mapFront"></g></svg>
+    <div class="mapBox"><svg id="map" role="img" aria-label="Bots and players from above"><defs id="mapPens"></defs><g id="mapBack"></g><g id="mapAreas"></g><g id="mapHeat"></g><g id="mapNames"></g><g id="mapFront"></g></svg>
       <div class="over" id="views"><span id="floorLabel"><select id="floor" aria-label="Level of the map"><option value="auto">Level of the chosen one</option></select></span><span id="lookLabel"><select id="look" aria-label="Map style"><option value="real">Realistic map</option><option value="paper">Paper map</option></select></span></div>
       <div class="over" id="zooms"><button id="zoomIn" type="button" aria-label="Zoom in">+</button><button id="zoomOut" type="button" aria-label="Zoom out">&minus;</button><button id="zoomAll" type="button">Whole map</button></div>
       <div id="scale"></div><p id="now"></p></div>
@@ -61,7 +62,7 @@ summary { cursor:pointer; color:var(--muted); } details.more > summary { font-si
     <div class="panel" id="kinds" role="tabpanel"></div>
     <div class="panel" id="profile" role="tabpanel"></div>
     <div class="panel" id="display" role="tabpanel">
-      <h3>On the map</h3><label><input type="checkbox" id="follow"> Follow the chosen one</label><label><input type="checkbox" id="shots" checked> Shooting</label><label><input type="checkbox" id="marks" checked> Loot, healing, first shots</label><label><input type="checkbox" id="exits" checked> Exits and hot zones</label><label id="areasLabel"><input type="checkbox" id="areas" checked> Mines and snipers</label><label id="namesLabel">Names <select id="names"><option value="simple">Simple</option><option value="full">With name</option></select></label>
+      <h3>On the map</h3><label><input type="checkbox" id="follow"> Follow the chosen one</label><label><input type="checkbox" id="shots" checked> Shooting</label><label><input type="checkbox" id="marks" checked> Loot, healing, first shots</label><label><input type="checkbox" id="exits" checked> Exits and hot zones</label><label id="placesLabel"><input type="checkbox" id="placeNames" checked> Names of places</label><label id="areasLabel"><input type="checkbox" id="areas" checked> Mines and snipers</label><label id="namesLabel">Names <select id="names"><option value="simple">Simple</option><option value="full">With name</option></select></label>
       <h3>Heatmap of the whole raid</h3><label>Show <select id="heat"><option value="">Off</option><option value="time">Where bots spent time</option><option value="shots">Where they shot from</option><option value="deaths">Where they died</option></select></label><span id="heatScale" hidden>little <span class="heatBar"></span> <span id="heatMost"></span></span>
       <h3>Signs</h3><div class="legend" id="sideLegend"></div>
     </div></section>
@@ -72,13 +73,16 @@ summary { cursor:pointer; color:var(--muted); } details.more > summary { font-si
 <script id="data" type="application/json">__DATA__</script>
 <script>
 "use strict";
+/*NAMES*/
 const given = JSON.parse(document.getElementById("data").textContent);
 const get = async link => { const answer = await fetch(link); if (!answer.ok) throw new Error(await answer.text() || `the server answered ${answer.status}`); return answer.json(); };
 const pictures = async folder => { if (!folder) return null; const map = await get(`${folder}/map.json`); map.images.forEach(image => { image.file = `${folder}/${image.file}`; }); return map; };
-Promise.all([get(given.replay), pictures(given.pictures), pictures(given.paper)]).then(([replay, real, paper]) => {
+/* A map without names is still a map. */
+const placeNames = given.pictures ? get(`${given.pictures}/labels.json`).then(sortNames, () => []) : [];
+Promise.all([get(given.replay), pictures(given.pictures), pictures(given.paper), placeNames]).then(([replay, real, paper, names]) => {
   document.getElementById("note").remove();
   document.querySelectorAll("header, .stage, .below").forEach(node => { node.hidden = false; });
-  show(arrange(replay, real, paper));
+  show({ ...arrange(replay, real, paper), names });
 }).catch(error => { console.error(error); const note = document.getElementById("note"); if (note) note.textContent = `The raid could not be shown: ${error.message}`; });
 
 /* The 3D page and this one read the same data; here each thing gets the form that the map needs. */
@@ -318,7 +322,8 @@ function setUpMap() {
   $("follow").addEventListener("change", drawMap);
   $("heat").addEventListener("change", drawHeat);
   $("areasLabel").style.display = areas.length ? "" : "none";
-  ["marks", "exits", "shots", "areas"].forEach(id => $(id).addEventListener("change", drawMap));
+  $("placesLabel").style.display = data.names.length ? "" : "none";
+  ["marks", "exits", "shots", "areas", "placeNames"].forEach(id => $(id).addEventListener("change", drawMap));
   $("sideLegend").append(...[["Died here", "death"], ["Looted", "loot"], ["Healed", "heal"], ["First shot", "shot"], ["Exit", "exit"], ["Way to another map", "passage"], ["Hot zone", "hot"]].map(([name, icon]) => iconLegend(name, icon, "var(--text)", true)));
   groups.forEach(([kind, members]) => {
     const [name, color, icon] = KINDS[kind], box = el("input", { type: "checkbox", "aria-label": `Show ${name} on the map` }), node = el("label");
@@ -463,6 +468,19 @@ function drawHeat() {
   svg(layer, "image", { href: canvas.toDataURL(), x: whole.x, y: whole.y, width: w * cell, height: h * cell, preserveAspectRatio: "none" });
   $("heatMost").textContent = "much";
 }
+/* They only change with the zoom, the floor and the look, not in every frame. */
+let namesNow = "";
+function drawNames(unit, floor) {
+  const key = $("placeNames").checked ? [unit.toFixed(4), floor, picture === data.paper] + "" : "", layer = $("mapNames");
+  if (key === namesNow) return;
+  namesNow = key;
+  layer.replaceChildren();
+  layer.classList.toggle("ink", picture === data.paper);
+  if (!key) return;
+  const own = data.names.filter(name => isNameOn(name, floor) && !(name.drawn && picture === data.paper));
+  chooseNames(own.map(name => ({ name, x: name.x / unit, y: -name.z / unit, unit }))).forEach(({ name }) =>
+    svg(layer, "text", { transform: `translate(${name.x} ${-name.z}) scale(${unit}) rotate(${-(name.turn || 0)})`, y: NameSizes[name.size] * .35, class: `place s${name.size}${name.street ? " street" : ""}` }, name.name));
+}
 function drawMap() {
   const root = $("map"), front = $("mapFront"), bot = find(selected), chosen = bot && glide(bot, time);
   if (chosen && $("follow").checked) view = { ...view, x: chosen.x - view.w / 2, y: -chosen.z - view.h / 2 };
@@ -477,6 +495,7 @@ function drawMap() {
     node.style.mixBlendMode = isFloor(own) && !picture.shaded ? "lighten" : "normal";
   });
   drawAreas(unit);
+  drawNames(unit, floor);
   front.replaceChildren();
   /* A bot on another level is faint, and its tip says whether it is above or below. */
   const away = p => floor === null || p.y === undefined || Math.abs(p.y - floor) <= 3 ? "" : p.y > floor ? "\nAbove this level" : "\nBelow this level";
@@ -668,6 +687,9 @@ function start() {
   /* The other page goes on at the same moment with the same person. */
   $("other").addEventListener("click", () => { $("other").href = `${given.other}#t=${time.toFixed(1)}&who=${selected}`; });
   $("other").href = given.other || "";
+  $("export").hidden = !given.export;
+  $("export").href = given.export || "";
+  $("export").addEventListener("click", () => { $("export").href = `${given.export}?t=${time.toFixed(1)}`; });
   const from = new URLSearchParams(location.hash.slice(1)), who = Number(from.get("who"));
   if (from.has("t")) time = Math.min(Math.max(Number(from.get("t")) || 0, 0), end);
   if (from.has("who") && find(who)) selected = who;

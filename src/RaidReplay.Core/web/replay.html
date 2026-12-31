@@ -23,6 +23,7 @@
   #top label select { color: var(--ink); }
   #place { margin-right: auto; }
   #place a { font-size: 13px; margin-right: 12px; }
+  #export { margin-left: 12px; }
   #other { display: inline-block; padding: 2px 10px; border-radius: 6px; background: var(--red); color: #200c06; text-decoration: none; font-weight: 600; }
   .panel { top: var(--below, 78px); display: flex; flex-direction: column; overflow: hidden; }
   .panel h2 { padding: 12px 14px 6px; margin: 0; }
@@ -65,6 +66,9 @@
   body.bare .panel, body.bare #card, body.bare #top { display: none; }
   #names { position: absolute; isolation: isolate; inset: 0; pointer-events: none; overflow: hidden; }
   #names span { position: absolute; left: 0; top: 0; white-space: nowrap; font: 600 12px "Segoe UI", sans-serif; padding: 1px 6px; background: #0e1114b8; border-radius: 3px; }
+  #names span.place { background: none; padding: 0; color: #ffe9b0; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 2px #000; }
+  #names span.s1 { font-size: 15px; } #names span.s2 { font-size: 13px; } #names span.s3 { font-size: 12px; }
+  #names span.street { color: #dcdcdc; font-weight: 400; font-style: italic; }
   #names span.exit { color: #7fe0a0; }
   #names span.chosen { background: var(--chosen); color: #fff; }
   #note { left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 18px 28px; font-size: 18px; text-align: center; max-width: 460px; }
@@ -79,12 +83,13 @@
 <canvas id="view" tabindex="0" aria-label="The raid in 3D"></canvas>
 <div id="names"></div>
 <div id="top" class="sheet">
-  <div id="place"><a id="home" hidden>All raids</a><a id="other" hidden>2D map</a><h1 id="title"></h1></div>
+  <div id="place"><a id="home" hidden>All raids</a><a id="other" hidden>2D map</a><a id="export" title="Saves one file with the recording, reports, logs and settings of this raid, to attach to a bug report. Addresses, the Windows user and names of players are taken out." download hidden>Bug report</a><h1 id="title"></h1></div>
   <label>Show <select id="level"></select></label>
   <label>Camera <select id="camera"><option value="free">Free</option><option value="follow">Follow</option><option value="behind">Behind the chosen one</option></select></label>
   <label>Names <select id="named"><option value="full">With name</option><option value="simple">Simple</option><option value="off">None on the map</option></select></label>
   <label><input type="checkbox" id="trails" checked> Tracks</label>
   <label><input type="checkbox" id="exits" checked> Exits</label>
+  <label id="placesLabel"><input type="checkbox" id="places" checked> Places</label>
   <button id="whole">Whole map</button>
   <button id="helping" aria-label="Mouse and keys">?</button>
 </div>

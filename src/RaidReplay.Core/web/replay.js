@@ -43,7 +43,7 @@ class Actor {
 // ---- What the page shows
 
 const state = { time: 0, playing: false, speed: 1, chosen: null, level: "auto", showing: null, camera: "free", eye: { x: 0, y: 0, z: 0, far: 300, turn: .5, tilt: .9 }, keys: new Set(), hidden: new Set() };
-let raid, actors = [], byId = new Map(), world = null, painter, parts = [], area = [0, 0, 1, 1], views = new Map(), labels = new Map(), stairsWait = null;
+let raid, actors = [], byId = new Map(), world = null, placeNames = [], painter, parts = [], area = [0, 0, 1, 1], views = new Map(), labels = new Map(), stairsWait = null;
 const canvas = $("view");
 window.replay = { state, get actors() { return actors; }, get world() { return world; } };
 
@@ -58,6 +58,9 @@ async function start() {
   for (let i = 0; i < raid.shots.length; i += ShotSize) byId.get(raid.shots[i + 1])?.shots.push([raid.shots[i], (raid.shots[i + 5] - 90) * Math.PI / 180, i]);
   for (let i = 0; i < raid.squads.length; i += 3) byId.get(raid.squads[i + 1])?.leaders.push([raid.squads[i], raid.squads[i + 2]]);
   if (DATA.model) world = await World.open();
+  // A map without names is still a map.
+  if (world) placeNames = await load("labels.json").then(bytes => sortNames(JSON.parse(new TextDecoder().decode(bytes))), () => []);
+  $("placesLabel").hidden = !placeNames.length;
   const from = new URLSearchParams(location.hash.slice(1)), before = from.get("who") ? byId.get(Number(from.get("who"))) : null;
   if (from.has("t")) state.time = Math.min(raid.end, Math.max(0, Number(from.get("t")) || 0));
   build(); choose(before ?? actors.find(actor => actor.you) ?? actors[0]);
@@ -133,6 +136,10 @@ function build() {
     // The flat map goes on at the same moment with the same person.
     $("other").href = DATA.other; $("other").hidden = false;
     $("other").onclick = () => { $("other").href = `${DATA.other}#t=${state.time.toFixed(1)}&who=${state.chosen?.id ?? ""}`; };
+  }
+  if (DATA.export) {
+    $("export").href = DATA.export; $("export").hidden = false;
+    $("export").onclick = () => { $("export").href = `${DATA.export}?t=${state.time.toFixed(1)}`; };
   }
   if (DATA.home) { $("home").href = DATA.home; $("home").hidden = false; }
   if (world) {
@@ -313,6 +320,16 @@ function frame(now) {
     if ($("named").value !== "off") tag("exit" + place.name, place.name.replaceAll("_", " "), "exit", spot(x, y + up, z), shownNames);
   }
 
+  if ($("places").checked && placeNames.length) {
+    const level = /^\d+$/.test(state.showing) ? world.info.levels[state.showing] : null, near = 2 * Math.tan(.4) / canvas.clientHeight;
+    const spots = placeNames.filter(place => isNameOn(place, level ? level.floor : null)).map(place => {
+      const x = place.x, z = -place.z, own = level && place.floor !== undefined, found = world.at(level ? level.heights : world.outside, x, place.z), y = (own ? level.floor : Number.isFinite(found) ? found : world.info.ground) + 2.5, at = spot(x, y, z);
+      // Streets are not turned here, because the camera turns.
+      return at && at[0] > 0 && at[1] > 0 && at[0] < canvas.clientWidth && at[1] < canvas.clientHeight && { name: { ...place, turn: 0 }, x: at[0], y: at[1], at, unit: Math.hypot(x - eye[0], y - eye[1], z - eye[2]) * near };
+    }).filter(Boolean);
+    for (const { name: place, at } of chooseNames(spots)) tag(`place${place.name}${place.x}`, place.name, `place s${place.size}${place.street ? " street" : ""}`, at, shownNames);
+  }
+
   function name(actor, p, size, end) { tag(actor.id, called(actor) + end, actor === chosen ? "chosen" : "", spot(p.x, p.y + 2.1 * size, p.z), shownNames); }
   for (const [key, label] of labels) if (!shownNames.has(key)) label.hidden = true;
   painter.draw(seen, parts, area, pawns, lines); panels(t, chosen, at);
@@ -322,7 +339,7 @@ function tag(key, text, kind, spot, shown) {
   if (!spot || spot[0] < -80 || spot[1] < -20 || spot[0] > canvas.clientWidth + 80 || spot[1] > canvas.clientHeight + 20) return;
   let label = labels.get(key); if (!label) { label = document.createElement("span"); $("names").append(label); labels.set(key, label); }
   if (label.textContent !== text) label.textContent = text; if (label.className !== kind) label.className = kind;
-  label.style.transform = `translate(${spot[0].toFixed(1)}px, ${spot[1].toFixed(1)}px) translate(-50%, -100%)`; label.style.zIndex = kind === "chosen" ? 9 : 1; label.hidden = false; shown.add(key);
+  label.style.transform = `translate(${spot[0].toFixed(1)}px, ${spot[1].toFixed(1)}px) translate(-50%, -100%)`; label.style.zIndex = kind === "chosen" ? 9 : kind.startsWith("place") ? 0 : 1; label.hidden = false; shown.add(key);
 }
 
 let written = 0;
