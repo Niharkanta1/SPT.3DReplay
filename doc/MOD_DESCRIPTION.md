@@ -10,7 +10,7 @@
 | Category | Tools, or the closest one on the Forge |
 | Source code | https://github.com/Niharkanta1/SPT.3DReplay |
 | License | MIT |
-| Version | 0.8.3 |
+| Version | 1.0.0 |
 | SPT version | `~5.0.0` |
 | Fika | Records on the host or solo. Not tested in a full Fika raid yet |
 | Dependencies | None |
@@ -45,7 +45,7 @@ It works **on its own** and records raids itself. If you also use **Outrider**, 
 
 ## Maps
 
-Customs, Factory, Ground Zero, Icebreaker, Interchange, The Lab, Lighthouse, Reserve, Shoreline, Streets of Tarkov, Terminal and Woods. Labyrinth shows only the tracks.
+Customs, Factory, Ground Zero, Icebreaker, Interchange, The Lab, Labyrinth, Lighthouse, Reserve, Shoreline, Streets of Tarkov, Terminal and Woods. On Labyrinth some thin walls are missing.
 
 ## Requirements
 

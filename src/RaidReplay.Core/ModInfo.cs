@@ -6,5 +6,5 @@ public static class ModInfo
     public const string Name = "Outrider 3D Replay";
     /// <summary>The name of the client part; the Forge asks for "Author-Mod".</summary>
     public const string PluginName = "DeadW0Lf-Outrider3dReplay";
-    public const string Version = "0.8.3";
+    public const string Version = "1.0.0";
 }

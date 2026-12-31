@@ -34,7 +34,7 @@ floor than the one shown are pale. A cross is a death. Click a kill to see its l
 
 ## Good to know
 
-- Maps: all except Labyrinth, which shows only the tracks.
+- Maps: all. On Labyrinth some thin walls are missing.
 - All walls have the same height, windows do not show, and high towers are cut off.
 - Bots far away are recorded every few seconds, so they may walk through walls.
 - Raids can be selected and deleted in the list, only on the computer of the server (`deleteRaidsFromOtherComputers` in `config.json`).
