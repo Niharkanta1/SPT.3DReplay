@@ -27,11 +27,9 @@
     <Copy SourceFiles="$(ServerOutput)RaidReplay.Server.dll;$(ServerOutput)RaidReplay.Core.dll;$(ServerOutput)config.json;$(Root)LICENSE" DestinationFolder="$(ServerFolder)" />
     <ItemGroup>
       <Map Include="$(Root)maps\**\*" />
-      <PaperMap Include="$(Root)maps-paper\**\*" />
     </ItemGroup>
-    <Error Condition="'@(Map)' == '' Or '@(PaperMap)' == ''" Text="There are no maps." />
+    <Error Condition="'@(Map)' == ''" Text="There are no maps." />
     <Copy SourceFiles="@(Map)" DestinationFolder="$(ServerFolder)\maps\%(RecursiveDir)" />
-    <Copy SourceFiles="@(PaperMap)" DestinationFolder="$(ServerFolder)\maps-paper\%(RecursiveDir)" />
 
     <ZipDirectory SourceDirectory="$(PackageDirectory)" DestinationFile="$(PackageArchive)" Overwrite="true" />
     <Message Importance="high" Text="Created $(PackageArchive)" />

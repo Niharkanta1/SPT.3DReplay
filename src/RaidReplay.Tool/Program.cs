@@ -2,6 +2,13 @@ using System.IO.Compression;
 using System.Text.Json;
 using RaidReplay.Core;
 
+// RaidReplay.Tool pack-map <folder of a map>: stores its heights in a tenth of the space.
+if (args is ["pack-map", var folder])
+{
+    Relief.PackMap(folder);
+    return 0;
+}
+
 // RaidReplay.Tool <recording> <maps folder> <page.html>: a page in one file that works without the server.
 if (args is not [var recording, var maps, var page])
 {

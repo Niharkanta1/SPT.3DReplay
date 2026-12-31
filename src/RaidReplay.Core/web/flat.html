@@ -50,7 +50,7 @@ summary { cursor:pointer; color:var(--muted); } details.more > summary { font-si
 <div class="stage" hidden>
   <section aria-label="The raid from above">
     <div class="mapBox"><svg id="map" role="img" aria-label="Bots and players from above"><defs id="mapPens"></defs><g id="mapBack"></g><g id="mapAreas"></g><g id="mapHeat"></g><g id="mapNames"></g><g id="mapFront"></g></svg>
-      <div class="over" id="views"><span id="floorLabel"><select id="floor" aria-label="Level of the map"><option value="auto">Level of the chosen one</option></select></span><span id="lookLabel"><select id="look" aria-label="Map style"><option value="real">Realistic map</option><option value="paper">Paper map</option></select></span></div>
+      <div class="over" id="views"><span id="floorLabel"><select id="floor" aria-label="Level of the map"><option value="auto">Level of the chosen one</option></select></span></div>
       <div class="over" id="zooms"><button id="zoomIn" type="button" aria-label="Zoom in">+</button><button id="zoomOut" type="button" aria-label="Zoom out">&minus;</button><button id="zoomAll" type="button">Whole map</button></div>
       <div id="scale"></div><p id="now"></p></div>
     <div class="player"><button id="play" type="button">Play</button><button id="back" type="button" title="Arrow left">&minus;10 s</button><button id="ahead" type="button" title="Arrow right">+10 s</button>
@@ -79,14 +79,14 @@ const get = async link => { const answer = await fetch(link); if (!answer.ok) th
 const pictures = async folder => { if (!folder) return null; const map = await get(`${folder}/map.json`); map.images.forEach(image => { image.file = `${folder}/${image.file}`; }); return map; };
 /* A map without names is still a map. */
 const placeNames = given.pictures ? get(`${given.pictures}/labels.json`).then(sortNames, () => []) : [];
-Promise.all([get(given.replay), pictures(given.pictures), pictures(given.paper), placeNames]).then(([replay, real, paper, names]) => {
+Promise.all([get(given.replay), pictures(given.pictures), placeNames]).then(([replay, picture, names]) => {
   document.getElementById("note").remove();
   document.querySelectorAll("header, .stage, .below").forEach(node => { node.hidden = false; });
-  show({ ...arrange(replay, real, paper), names });
+  show({ ...arrange(replay, picture), names });
 }).catch(error => { console.error(error); const note = document.getElementById("note"); if (note) note.textContent = `The raid could not be shown: ${error.message}`; });
 
 /* The 3D page and this one read the same data; here each thing gets the form that the map needs. */
-function arrange(replay, real, paper) {
+function arrange(replay, picture) {
   const kinds = { USEC: "Usec", BEAR: "Bear", Player: "Person" }, order = [0, 1, 3, 2, 4, 5], bots = [], people = [];
   for (const a of replay.actors) {
     const p = a.points, points = [];
@@ -104,7 +104,7 @@ function arrange(replay, real, paper) {
   for (let i = 0, s = replay.shots; i < s.length; i += 7) shots.push({ t: s[i], by: s[i + 1], x: s[i + 2], z: s[i + 4], yaw: s[i + 5] * Math.PI / 180, reach: s[i + 6] });
   return { raid: replay, end: replay.end, bots, people, squads, shots, areas: replay.areas, places: replay.places.map(place => ({ ...place, position: place })),
     kills: replay.kills.map(k => ({ time: k.time, bot: k.victim, by: k.by, cause: k.cause.replace(" ,", ",") })), marks: replay.marks.map(m => ({ time: m.time, bot: m.actor, kind: m.kind, text: m.text })),
-    picture: real || paper, paper: real && paper };
+    picture };
 }
 
 function show(data) {
@@ -247,14 +247,9 @@ const ICONS = {
   death: "M-5,-5 L5,5 M5,-5 L-5,5", loot: "M-6,-3 H6 V5 H-6 Z M-6,-3 L-4,-6 H4 L6,-3 M0,-3 V0", heal: "M-2,-6 H2 V-2 H6 V2 H2 V6 H-2 V2 H-6 V-2 H-2 Z", shot: "M0,-7 V-3 M0,3 V7 M-7,0 H-3 M3,0 H7",
   passage: "M-7,-3 H6 M3,-6 L6,-3 L3,0 M7,3 H-6 M-3,0 L-6,3 L-3,6", exit: "M-6,-7 H2 V7 H-6 Z M-1,0 H8 M5,-3 L8,0 L5,3", hot: "M0,-7 L7,0 L0,7 L-7,0 Z",
 };
-let picture = data.picture;
+const picture = data.picture;
 const { areas, places, kills, marks, squads, shots } = data;
 let view = null, whole = null, drag = null, floorChoice = "auto";
-
-function look() {
-  try { return data.paper && localStorage.getItem("outrider3dreplay-look") === "paper" ? "paper" : "real"; } catch { return "real"; }
-}
-if (look() === "paper") picture = data.paper;
 
 function layPictures(all, back) {
   /* Levels are counted from the one where the bots spent most of their time. */
@@ -305,19 +300,6 @@ function setUpMap() {
   $("zoomIn").addEventListener("click", () => zoom(0.7, view.x + view.w / 2, view.y + view.h / 2));
   $("zoomOut").addEventListener("click", () => zoom(1.4, view.x + view.w / 2, view.y + view.h / 2));
   $("zoomAll").addEventListener("click", () => { view = { ...whole }; drawMap(); });
-  $("look").value = look();
-  $("lookLabel").style.display = data.paper ? "" : "none";
-  $("look").addEventListener("change", e => {
-    const level = picture.images[Number(floorChoice)];
-    try { localStorage.setItem("outrider3dreplay-look", e.target.value); } catch { /* Not remembered then. */ }
-    picture = e.target.value === "paper" ? data.paper : data.picture;
-    setUpMap();
-    /* The same level again, though it may stand at another place in the list. */
-    const same = floorChoice === "auto" ? -1 : picture.images.findIndex(image => isFloor(image) === isFloor(level) && (!isFloor(image) || Math.abs(image.floor - level.floor) < 1.5));
-    $("floor").value = floorChoice = same < 0 ? "auto" : String(same);
-    drawHeat();
-    drawMap();
-  });
   $("floor").addEventListener("change", e => { floorChoice = e.target.value; drawMap(); });
   $("follow").addEventListener("change", drawMap);
   $("heat").addEventListener("change", drawHeat);
@@ -404,11 +386,9 @@ function drawAreas(unit) {
   const layer = $("mapAreas"), on = $("areas").checked && areas.length > 0;
   layer.style.display = on ? "" : "none";
   if (!on) return;
-  /* A paper map has a worn border around its frame. */
-  const edge = look() === "paper" ? Math.max(whole.w, whole.h) * 0.0385 : 0;
   layer.setAttribute("clip-path", "url(#mapInside)");
   if (!$("mapInside")) svg(svg($("mapPens"), "clipPath", { id: "mapInside" }), "rect", {});
-  Object.entries({ x: whole.x + edge, y: whole.y + edge, width: whole.w - 2 * edge, height: whole.h - 2 * edge }).forEach(([name, value]) => $("mapInside").firstChild.setAttribute(name, value));
+  Object.entries({ x: whole.x, y: whole.y, width: whole.w, height: whole.h }).forEach(([name, value]) => $("mapInside").firstChild.setAttribute(name, value));
   if (!layer.childElementCount) Object.entries(AREAS).forEach(([kind, [text, lines]]) => {
     const shape = areas.filter(a => a.kind === kind && a.outline.length >= 6).map(a => "M" + a.outline.map((v, i) => i % 2 ? -v : v).join(" ") + "Z").join("");
     if (!shape) return;
@@ -468,16 +448,15 @@ function drawHeat() {
   svg(layer, "image", { href: canvas.toDataURL(), x: whole.x, y: whole.y, width: w * cell, height: h * cell, preserveAspectRatio: "none" });
   $("heatMost").textContent = "much";
 }
-/* They only change with the zoom, the floor and the look, not in every frame. */
+/* They only change with the zoom and the floor, not in every frame. */
 let namesNow = "";
 function drawNames(unit, floor) {
-  const key = $("placeNames").checked ? [unit.toFixed(4), floor, picture === data.paper] + "" : "", layer = $("mapNames");
+  const key = $("placeNames").checked ? [unit.toFixed(4), floor] + "" : "", layer = $("mapNames");
   if (key === namesNow) return;
   namesNow = key;
   layer.replaceChildren();
-  layer.classList.toggle("ink", picture === data.paper);
   if (!key) return;
-  const own = data.names.filter(name => isNameOn(name, floor) && !(name.drawn && picture === data.paper));
+  const own = data.names.filter(name => isNameOn(name, floor));
   chooseNames(own.map(name => ({ name, x: name.x / unit, y: -name.z / unit, unit }))).forEach(({ name }) =>
     svg(layer, "text", { transform: `translate(${name.x} ${-name.z}) scale(${unit}) rotate(${-(name.turn || 0)})`, y: NameSizes[name.size] * .35, class: `place s${name.size}${name.street ? " street" : ""}` }, name.name));
 }

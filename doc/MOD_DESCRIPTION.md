@@ -27,11 +27,11 @@ Who shot you, and from where? Open your last raid in the browser and watch it ag
 
 It works **on its own** and records raids itself. If you also use **Outrider**, you also see what it made each bot do, and the character and skill of each bot.
 
-**This is an early version (0.x).** Please report what looks wrong.
+**This is the first full release.** Please report what looks wrong.
 
 ## Features
 
-- **2D:** a map from above with all floors, realistic or drawn on paper, with a timeline of what each bot did, a heatmap, exits, minefields and sniper zones
+- **2D:** a map from above with all floors, with a timeline of what each bot did, a heatmap, exits, minefields and sniper zones
 - **3D:** maps with buildings, rooms, trees and floors, made from scans of the game
 - Names of buildings, streets, shops and landmarks, more of them as you zoom in
 - Switch between 2D and 3D at any moment
@@ -45,7 +45,27 @@ It works **on its own** and records raids itself. If you also use **Outrider**, 
 
 ## Maps
 
-Customs, Factory, Ground Zero, Icebreaker, Interchange, The Lab, Labyrinth, Lighthouse, Reserve, Shoreline, Streets of Tarkov, Terminal and Woods. On Labyrinth some thin walls are missing.
+All 13 maps, each in 2D and in 3D:
+
+| Map | Levels | Named places | Area in metres | Good to know |
+|---|---:|---:|---|---|
+| Customs | 12 | 23 | 1,121 x 841 |  |
+| Factory | 4 | 9 | 244 x 244 | Day and night |
+| Ground Zero | 12 | 8 | 410 x 546 | With the underground garage |
+| Icebreaker | 5 | 9 | 198 x 264 |  |
+| Interchange | 5 | 31 | 914 x 914 |  |
+| The Lab | 3 | 35 | 380 x 380 |  |
+| Labyrinth | 1 | 11 | 126 x 126 | Some thin walls are missing |
+| Lighthouse | 12 | 17 | 1,248 x 1,665 |  |
+| Reserve | 12 | 16 | 677 x 677 | With the bunkers |
+| Shoreline | 12 | 18 | 1,602 x 1,201 | The upper floors of the resort are incomplete |
+| Streets of Tarkov | 12 | 44 | 685 x 685 |  |
+| Terminal | 1 | 10 | 942 x 942 | Closed in SPT by default. `openTerminal` in the server settings of Outrider unlocks it |
+| Woods | 5 | 18 | 1,397 x 1,397 |  |
+
+## How the maps were made
+
+Every map was measured inside the game: photos from above, heights, walls, doors and water, level by level. The mod's own tools turned these scans into the pictures for 2D and the rooms, walls and trees for 3D. No map picture or model comes from another mod or website. The buildings on the pictures are Escape from Tarkov's own, as the game draws them.
 
 ## Requirements
 

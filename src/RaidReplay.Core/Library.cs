@@ -17,16 +17,13 @@ public sealed record RaidEntry(string Name, DateTime Started, string Map, long B
 public sealed record RaidRemoval(int Deleted, long Bytes, IReadOnlyList<string> Failed);
 
 /// <summary>Finds recordings and map models, and deletes raids. It only touches files whose names have the known form, directly in its folders.</summary>
-public sealed partial class Library(IReadOnlyList<string> recordings, string maps, string paper = "")
+public sealed partial class Library(IReadOnlyList<string> recordings, string maps)
 {
     [GeneratedRegex(@"^((\d{8}-\d{6})-raid\d+-([A-Za-z0-9_]+))\.jsonl(\.gz)?$")]
     private static partial Regex Recording();
 
-    [GeneratedRegex(@"^(model\.json|map\.json|labels\.json|(outside|floor-?\d+)\.(jpg|heights\.gz|kinds\.gz|plan\.gz))$")]
+    [GeneratedRegex(@"^(model\.json|map\.json|labels\.json|(outside|floor-?\d+)\.(jpg|heights\.gz|relief\.gz|kinds\.gz|plan\.gz))$")]
     private static partial Regex ModelFile();
-
-    [GeneratedRegex(@"^(map\.json|(outside|floor-?\d+)\.jpg)$")]
-    private static partial Regex PaperFile();
 
     [GeneratedRegex(@"""time""\s*:\s*(\d+)")]
     private static partial Regex Time();
@@ -82,9 +79,6 @@ public sealed partial class Library(IReadOnlyList<string> recordings, string map
     /// <summary>The same for the realistic pictures from above.</summary>
     public string? PicturesOf(string map) => Named(map, maps, "map.json");
 
-    /// <summary>The same for the maps drawn on paper.</summary>
-    public string? PaperOf(string map) => Named(map, paper, "map.json");
-
     private static string? Named(string map, string folder, string file)
     {
         string name = Variant().Replace(map.ToLowerInvariant(), "");
@@ -94,10 +88,6 @@ public sealed partial class Library(IReadOnlyList<string> recordings, string map
     /// <returns>A file of a model, or null.</returns>
     public string? ModelFile(string map, string file) =>
         MapName().IsMatch(map) && ModelFile().IsMatch(file) && Path.Combine(maps, map, file) is var path && File.Exists(path) ? path : null;
-
-    /// <returns>A file of a paper map, or null.</returns>
-    public string? PaperSheet(string map, string file) =>
-        MapName().IsMatch(map) && PaperFile().IsMatch(file) && Path.Combine(paper, map, file) is var path && File.Exists(path) ? path : null;
 
     [GeneratedRegex("_(high|start|day|night)$")]
     private static partial Regex Variant();

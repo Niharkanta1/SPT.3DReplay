@@ -21,7 +21,9 @@ if (-not $Install) { Write-Host 'All checks passed. Nothing was copied. Use -Ins
 New-Item -ItemType Directory -Force -Path $target | Out-Null
 Copy-Item (Join-Path $output 'RaidReplay.Server.dll'), (Join-Path $output 'RaidReplay.Core.dll') $target -Force
 if (-not (Test-Path (Join-Path $target 'config.json'))) { Copy-Item (Join-Path $output 'config.json') $target }
-Copy-Item (Join-Path $PSScriptRoot 'maps'), (Join-Path $PSScriptRoot 'maps-paper') $target -Recurse -Force
+# Sheets of older versions must not stay.
+foreach ($old in 'maps', 'maps-paper') { if (Test-Path (Join-Path $target $old)) { Remove-Item -LiteralPath (Join-Path $target $old) -Recurse -Force } }
+Copy-Item (Join-Path $PSScriptRoot 'maps') $target -Recurse -Force
 foreach ($client in $clients) {
     New-Item -ItemType Directory -Force -Path $client | Out-Null
     Copy-Item (Join-Path $PSScriptRoot 'src\RaidReplay.Plugin\bin\Release\net10.0\Outrider3dReplay.dll') $client -Force

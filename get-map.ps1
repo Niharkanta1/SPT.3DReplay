@@ -16,14 +16,13 @@ try {
     $to = Join-Path $PSScriptRoot "maps\$Map"
     New-Item -ItemType Directory -Force -Path $to | Out-Null
     Copy-Item "output\scan\$Map\*.jpg", "output\scan\$Map\map.json", "output\model\$Map\*" $to -Force
-    $sheets = Join-Path $PSScriptRoot "maps-paper\$Map"
-    New-Item -ItemType Directory -Force -Path $sheets | Out-Null
-    Copy-Item "output\paper\$Map\*" $sheets -Force
     # The pictures show exactly the area of the model.
     $file = Join-Path $to 'model.json'
     $model = Get-Content $file -Raw | ConvertFrom-Json
     $model.sheet = [ordered]@{ minX = $model.minX; minZ = $model.minZ; width = $model.width; height = $model.height }
     [IO.File]::WriteAllText($file, ($model | ConvertTo-Json -Depth 5 -Compress))
+    dotnet run --project "$PSScriptRoot\src\RaidReplay.Tool" -c Release -v q -- pack-map "$to"
+    if ($LASTEXITCODE -ne 0) { throw 'The heights could not be packed.' }
 }
 finally { Pop-Location }
 Write-Host "Done: $to"

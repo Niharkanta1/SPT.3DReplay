@@ -30,7 +30,6 @@ public sealed class ReplayPages(HttpConfig http, ISptLogger<ReplayPages> logger)
     private const string Data = Root + "/data/";
     private const string Export = Root + "/export/";
     private const string Models = Root + "/maps/";
-    private const string Paper = Root + "/paper/";
     private static readonly JsonSerializerOptions Lenient = new() { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
     private Library _library = new([], "");
     private BugReport _reports = new([], "", "");
@@ -48,7 +47,7 @@ public sealed class ReplayPages(HttpConfig http, ISptLogger<ReplayPages> logger)
         string[] games = [.. folders.Select(folder => Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder))).Distinct(StringComparer.OrdinalIgnoreCase)];
         _reports = new BugReport(games, Path.GetFullPath(Path.Combine(OwnFolder, "..")), Path.GetFullPath(Path.Combine(OwnFolder, "..", "..", "logs", "spt")));
         _library = new Library([.. games.Select(folder => Path.Combine(folder, "BepInEx"))
-            .SelectMany(folder => new[] { Path.Combine(folder, "Outrider", "reports"), Path.Combine(folder, "Outrider3dReplay", "recordings") })], Path.Combine(OwnFolder, "maps"), Path.Combine(OwnFolder, "maps-paper"));
+            .SelectMany(folder => new[] { Path.Combine(folder, "Outrider", "reports"), Path.Combine(folder, "Outrider3dReplay", "recordings") })], Path.Combine(OwnFolder, "maps"));
         logger.Info($"[{ModInfo.Name}] Watch your raids at https://{(http.Ip is "0.0.0.0" or "::" ? "127.0.0.1" : http.Ip)}:{http.Port}{Root}");
     }
 
@@ -67,7 +66,6 @@ public sealed class ReplayPages(HttpConfig http, ISptLogger<ReplayPages> logger)
                 _ when path.StartsWith(Export, StringComparison.Ordinal) => SendReport(context, path[Export.Length..], cancellationToken),
                 _ when path.StartsWith(Data, StringComparison.Ordinal) => SendRaid(context, path[Data.Length..], cancellationToken),
                 _ when path.StartsWith(Models, StringComparison.Ordinal) => SendPart(context, path[Models.Length..], _library.ModelFile, cancellationToken),
-                _ when path.StartsWith(Paper, StringComparison.Ordinal) => SendPart(context, path[Paper.Length..], _library.PaperSheet, cancellationToken),
                 _ => Refuse(context, 404, "There is no such page.", cancellationToken),
             });
         }
@@ -85,7 +83,7 @@ public sealed class ReplayPages(HttpConfig http, ISptLogger<ReplayPages> logger)
 
     private Task ShowFlat(HttpContext context, string raid, CancellationToken cancellationToken) =>
         _library.List().FirstOrDefault(entry => entry.Name == raid) is { } found
-            ? Send(context, "text/html; charset=utf-8", Pages.Flat(Data + found.Name, _library.PicturesOf(found.Map) is { } pictures ? Models + pictures : null, _library.PaperOf(found.Map) is { } paper ? Paper + paper : null, Root, Raids + found.Name, ExportOf(context, found.Name)), cancellationToken)
+            ? Send(context, "text/html; charset=utf-8", Pages.Flat(Data + found.Name, _library.PicturesOf(found.Map) is { } pictures ? Models + pictures : null, Root, Raids + found.Name, ExportOf(context, found.Name)), cancellationToken)
             : Refuse(context, 404, "This raid does not exist any more.", cancellationToken);
 
     private static string? ExportOf(HttpContext context, string raid) => IsHere(context) ? Export + raid : null;

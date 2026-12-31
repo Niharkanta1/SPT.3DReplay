@@ -22,10 +22,9 @@ public static class Pages
 
     /// <summary>The raid on a flat map, seen from above.</summary>
     /// <param name="pictures">Link to the folder of the realistic pictures, or null when this map has none.</param>
-    /// <param name="paper">The same for the map drawn on paper.</param>
     /// <param name="other">Link to the same raid in 3D.</param>
-    public static string Flat(string replay, string? pictures, string? paper, string? home, string? other, string? export = null) =>
-        Text("flat.html").Replace("/*NAMES*/", Text("names.js")).Replace(Data, Json(new { replay, pictures, paper, home, other, export }));
+    public static string Flat(string replay, string? pictures, string? home, string? other, string? export = null) =>
+        Text("flat.html").Replace("/*NAMES*/", Text("names.js")).Replace(Data, Json(new { replay, pictures, home, other, export }));
 
     // The serializer escapes angle brackets, so no text can end the script block.
     private static string Json(object data) => JsonSerializer.Serialize(data, ReplayJson.Options);

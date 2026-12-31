@@ -156,14 +156,10 @@ public sealed class LibraryTests : IDisposable
         Directory.CreateDirectory(Path.Combine(maps, "sandbox"));
         File.WriteAllText(Path.Combine(maps, "sandbox", "model.json"), "{}");
         File.WriteAllText(Path.Combine(maps, "secret.txt"), "");
-        string paper = Path.Combine(_folder, "paper", "sandbox");
-        Directory.CreateDirectory(paper);
-        File.WriteAllText(Path.Combine(paper, "map.json"), "{}");
-        File.WriteAllText(Path.Combine(paper, "other.json"), "{}");
         File.WriteAllText(Path.Combine(_folder, "20261229-174335-raid1-Sandbox_high.jsonl.gz"), "");
         File.WriteAllText(Path.Combine(_folder, "20261229-184335-raid2-Interchange.jsonl"), "");
         File.WriteAllText(Path.Combine(_folder, "other.jsonl"), "");
-        var library = new Library([_folder, Path.Combine(_folder, "missing")], maps, Path.Combine(_folder, "paper"));
+        var library = new Library([_folder, Path.Combine(_folder, "missing")], maps);
         Assert.Equal(["Interchange", "Sandbox_high"], library.List().Select(raid => raid.Map));
         Assert.Equal([false, true], library.List().Select(raid => raid.Model));
         Assert.NotNull(library.Find("20261229-174335-raid1-Sandbox_high"));
@@ -175,10 +171,10 @@ public sealed class LibraryTests : IDisposable
         Assert.NotNull(library.ModelFile("sandbox", "labels.json"));
         Assert.Null(library.ModelFile("sandbox", "../secret.txt"));
         Assert.Null(library.ModelFile("..", "model.json"));
-        Assert.Equal(("sandbox", null, null), (library.PaperOf("Sandbox_high"), library.PaperOf("Interchange"), library.PicturesOf("Sandbox_high")));
-        Assert.NotNull(library.PaperSheet("sandbox", "map.json"));
-        Assert.Null(library.PaperSheet("sandbox", "other.json"));
-        Assert.Null(library.PaperSheet("sandbox", "../../secret.txt"));
+        Assert.Null(library.PicturesOf("Sandbox_high"));
+        Assert.Null(library.ModelFile("sandbox", "outside.relief.gz"));
+        File.WriteAllText(Path.Combine(maps, "sandbox", "outside.relief.gz"), "");
+        Assert.NotNull(library.ModelFile("sandbox", "outside.relief.gz"));
     }
 
     [Fact]
@@ -212,6 +208,20 @@ public sealed class LibraryTests : IDisposable
     }
 }
 
+public class ReliefTests
+{
+    [Fact]
+    public void Packed_heights_come_back_exactly()
+    {
+        ushort[] outside = [0, 0, 1200, 1201, 30000, 0, 7, 7, 1190];
+        ushort[] floor = [0, 5, 1200, 0, 30000, 29999, 7, 8, 8];
+        Assert.Equal(outside, Relief.Unpack(Relief.Pack(outside, 3, null), 3, null));
+        byte[] packed = Relief.Pack(floor, 3, outside);
+        Assert.Equal(floor, Relief.Unpack(packed, 3, outside));
+        Assert.Equal((0, 0), (packed[0], packed[2]));
+    }
+}
+
 public class PageTests
 {
     [Fact]
@@ -222,7 +232,7 @@ public class PageTests
         Assert.DoesNotContain("__DATA__", page);
         Assert.DoesNotContain("/*SCRIPT*/", page);
         Assert.DoesNotContain("__DATA__", Pages.List([], true, _ => null, "/maps/"));
-        string flat = Pages.Flat("/data/</script><b>", "/maps/sandbox", null, "/home", "/raids/x");
+        string flat = Pages.Flat("/data/</script><b>", "/maps/sandbox", "/home", "/raids/x");
         Assert.DoesNotContain("</script><b>", flat);
         Assert.DoesNotContain("__DATA__", flat);
         Assert.DoesNotContain("/*NAMES*/", flat);

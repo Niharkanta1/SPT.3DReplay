@@ -46,7 +46,7 @@ class World {
   static async open() {
     const world = new World();
     world.info = JSON.parse(new TextDecoder().decode(await load("model.json")));
-    world.outside = world.fill(world.heights(await unpack(await load("outside.heights.gz"))), await unpack(await load("outside.kinds.gz")));
+    world.outside = world.fill(world.heights(await world.codes("outside")), await unpack(await load("outside.kinds.gz")));
     world.outsideKinds = await unpack(await load("outside.kinds.gz"));
     // Skyscrapers would hide everything else. Hills keep their height; only single things that stick out of them are cut.
     const open = []; for (let i = 0; i < world.outside.length; i += 97) if (world.outsideKinds[i] !== 2) open.push(world.outside[i]);
@@ -60,9 +60,22 @@ class World {
     return world;
   }
 
-  heights(bytes) {
-    const { heightsFrom, heightStep, wide, high } = this.info, view = new DataView(bytes.buffer), all = new Float32Array(wide * high);
-    for (let i = 0; i < all.length; i++) { const v = view.getUint16(i * 2, true); all[i] = v ? heightsFrom + (v - 1) * heightStep : NaN; }
+  /** The heights of a file as whole numbers. How they are packed: see Relief.cs. */
+  async codes(name) {
+    if (!this.info.relief) return new Uint16Array((await unpack(await load(name + ".heights.gz"))).buffer);
+    const bytes = await unpack(await load(name + ".relief.gz")), n = bytes.length / 2, wide = this.info.wide, all = new Uint16Array(n), first = name === "outside" ? null : this.first;
+    for (let i = 0; i < n; i++) {
+      let v = bytes[i] | bytes[n + i] << 8;
+      if (first && v-- === 0) { all[i] = first[i]; continue; }
+      all[i] = (i % wide ? all[i - 1] : 0) + (v & 1 ? -(v + 1) / 2 : v / 2);
+    }
+    if (!first) this.first = all;
+    return all;
+  }
+
+  heights(codes) {
+    const { heightsFrom, heightStep, wide, high } = this.info, all = new Float32Array(wide * high);
+    for (let i = 0; i < all.length; i++) { const v = codes[i]; all[i] = v ? heightsFrom + (v - 1) * heightStep : NaN; }
     return all;
   }
 
@@ -154,7 +167,7 @@ class World {
   async level(k) {
     const level = this.info.levels[k];
     if (level.plan) return level;
-    const kinds = await unpack(await load(level.name + ".kinds.gz")), own = this.heights(await unpack(await load(level.name + ".heights.gz")));
+    const kinds = await unpack(await load(level.name + ".kinds.gz")), own = this.heights(await this.codes(level.name));
     const plan = await unpack(await load(level.name + ".plan.gz")), { wide: W, high: H, planWide, planHigh, planCell, cell } = this.info, floor = level.floor;
     const covered = new Uint8Array(W * H), stairs = new Uint8Array(W * H);
     for (let i = 0; i < plan.length; i++) {
