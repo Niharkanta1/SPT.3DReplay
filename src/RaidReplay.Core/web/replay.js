@@ -221,11 +221,13 @@ function nextKill() { const kill = raid.kills.find(k => k.time > state.time + 5.
 // ---- Camera
 
 function whole() {
+  // North is at the top, as on the flat map.
+  const north = (world?.info.north ?? 0) * Math.PI / 180, aside = Math.abs(Math.sin(north)) > .5;
   state.camera = $("camera").value = "free";
   let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
   if (world) { const i = world.info; [x0, z0, x1, z1] = [i.minX, -i.minZ - i.height, i.minX + i.width, -i.minZ]; }
   else for (const actor of actors) for (let k = 0; k < actor.points.length; k += Size) { x0 = Math.min(x0, actor.points[k + 1]); x1 = Math.max(x1, actor.points[k + 1]); z0 = Math.min(z0, -actor.points[k + 3]); z1 = Math.max(z1, -actor.points[k + 3]); }
-  Object.assign(state.eye, { x: (x0 + x1) / 2, z: (z0 + z1) / 2, y: world?.info.ground ?? 0, far: Math.max(z1 - z0, (x1 - x0) * canvas.clientHeight / canvas.clientWidth) * 1.25, turn: 0, tilt: 1 });
+  Object.assign(state.eye, { x: (x0 + x1) / 2, z: (z0 + z1) / 2, y: world?.info.ground ?? 0, far: Math.max(aside ? x1 - x0 : z1 - z0, (aside ? z1 - z0 : x1 - x0) * canvas.clientHeight / canvas.clientWidth) * 1.25, turn: -north, tilt: 1 });
 }
 
 function goTo(actor) { if (!actor) return; const at = actor.where(state.time); Object.assign(state.eye, { x: at.x, y: at.y, z: at.z, far: Math.min(state.eye.far, 70) }); }

@@ -16,7 +16,8 @@ async function load(name) {
   return new Uint8Array(await answer.arrayBuffer());
 }
 
-// ---- The world. X is east, Y is up, and north (+Z in the game) is -Z here, because the game counts the other way round.
+// ---- The world. X and Y are those of the game, Y is up, and +Z of the game is -Z here, because the game counts the other way round.
+// None of them follows the compass: "north" in model.json says where north is, in degrees clockwise from +Z of the game.
 
 const Cut = 2.2;       // Metres above a floor where everything is cut off to look inside.
 const CellarRim = 25;   // Metres around the rooms of a cellar where the ground above is cut off too.

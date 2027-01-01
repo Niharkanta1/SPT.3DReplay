@@ -82,17 +82,27 @@ const placeNames = given.pictures ? get(`${given.pictures}/labels.json`).then(so
 Promise.all([get(given.replay), pictures(given.pictures), placeNames]).then(([replay, picture, names]) => {
   document.getElementById("note").remove();
   document.querySelectorAll("header, .stage, .below").forEach(node => { node.hidden = false; });
-  show({ ...arrange(replay, picture), names });
+  show(arrange(replay, picture, names));
 }).catch(error => { console.error(error); const note = document.getElementById("note"); if (note) note.textContent = `The raid could not be shown: ${error.message}`; });
 
 /* The 3D page and this one read the same data; here each thing gets the form that the map needs. */
-function arrange(replay, picture) {
+function arrange(replay, picture, names) {
+  /* North is at the top of the page, but the axes of the game do not follow its compass. So every place is turned here, once; only the
+     floors of buildings are still looked up with places of the game. "north" of a map is in degrees clockwise from +Z. */
+  const north = picture && picture.north || 0;
+  const place = (x, z) => north === 90 ? [-z, x] : north === 180 ? [-x, -z] : north === 270 ? [z, -x] : [x, z];
+  const moved = thing => { const [x, z] = place(thing.x, thing.z); return { ...thing, x, z }; };
+  if (picture) {
+    const [ax, az] = place(picture.minX, picture.minZ), [bx, bz] = place(picture.minX + picture.width, picture.minZ + picture.height);
+    picture.own = { minX: picture.minX, minZ: picture.minZ, width: picture.width, height: picture.height };
+    Object.assign(picture, { north, minX: Math.min(ax, bx), minZ: Math.min(az, bz), width: Math.abs(bx - ax), height: Math.abs(bz - az) });
+  }
   const kinds = { USEC: "Usec", BEAR: "Bear", Player: "Person" }, order = [0, 1, 3, 2, 4, 5], bots = [], people = [];
   for (const a of replay.actors) {
     const p = a.points, points = [];
     let distance = 0;
     for (let i = 0; i < p.length; i += 6) {
-      points.push({ t: p[i + order[0]], x: p[i + order[1]], z: p[i + order[2]], y: p[i + order[3]], state: p[i + order[4]], text: a.texts[p[i + order[5]]] || "" });
+      points.push(moved({ t: p[i + order[0]], x: p[i + order[1]], z: p[i + order[2]], y: p[i + order[3]], state: p[i + order[4]], text: a.texts[p[i + order[5]]] || "" }));
       if (i) distance += Math.hypot(p[i + 1] - p[i - 5], p[i + 3] - p[i - 3]);
     }
     const who = { id: a.id, kind: kinds[a.kind] || a.kind, type: a.type, name: a.nick, start: a.start, end: a.end, points };
@@ -101,9 +111,11 @@ function arrange(replay, picture) {
   }
   const squads = [], shots = [];
   for (let i = 0; i < replay.squads.length; i += 3) squads.push({ time: replay.squads[i], bot: replay.squads[i + 1], leader: replay.squads[i + 2] });
-  for (let i = 0, s = replay.shots; i < s.length; i += 7) shots.push({ t: s[i], by: s[i + 1], x: s[i + 2], z: s[i + 4], yaw: s[i + 5] * Math.PI / 180, reach: s[i + 6] });
-  return { raid: replay, end: replay.end, bots, people, squads, shots, areas: replay.areas, places: replay.places.map(place => ({ ...place, position: place })),
+  for (let i = 0, s = replay.shots; i < s.length; i += 7) shots.push(moved({ t: s[i], by: s[i + 1], x: s[i + 2], z: s[i + 4], yaw: (s[i + 5] - north) * Math.PI / 180, reach: s[i + 6] }));
+  return { raid: replay, end: replay.end, bots, people, squads, shots, areas: replay.areas.map(area => ({ ...area, outline: area.outline.flatMap((x, i, all) => i % 2 || i + 1 >= all.length ? [] : place(x, all[i + 1])) })), places: replay.places.map(spot => ({ ...spot, position: moved(spot) })),
     kills: replay.kills.map(k => ({ time: k.time, bot: k.victim, by: k.by, cause: k.cause.replace(" ,", ",") })), marks: replay.marks.map(m => ({ time: m.time, bot: m.actor, kind: m.kind, text: m.text })),
+    /* Streets keep their direction but never stand upside down. All other names are level. */
+    names: names.map(name => { if (!name.street) return moved(name); const turn = (((name.turn || 0) + north) % 180 + 180) % 180; return { ...moved(name), turn: turn > 90 ? turn - 180 : turn }; }),
     picture };
 }
 
@@ -257,8 +269,8 @@ function layPictures(all, back) {
   const used = levels.map(l => all.filter(p => p.y !== undefined && Math.abs(p.y - l.floor) < 1.6).length), main = used.indexOf(Math.max(...used));
   const levelName = image => { const n = levels.indexOf(image) - main; return `${n === 0 ? "Main level" : n < 0 ? `${-n} below` : `${n} above`} (${num(image.floor)} m)`; };
   if (picture) picture.images.forEach((image, i) => {
-    const area = image.area || picture;
-    svg(back, "image", { href: image.file, x: area.minX, y: -(area.minZ + area.height), width: area.width, height: area.height, preserveAspectRatio: "none", "data-image": i });
+    const area = image.area || picture.own;
+    svg(back, "image", { href: image.file, x: area.minX, y: -(area.minZ + area.height), width: area.width, height: area.height, preserveAspectRatio: "none", transform: `rotate(${-picture.north})`, "data-image": i });
     $("floor").append(el("option", { value: i }, isFloor(image) ? levelName(image) : "Outside"));
   });
   else $("floorLabel").style.display = "none";
@@ -335,7 +347,8 @@ function iconLegend(name, icon, color, line) {
 const isFloor = image => image.floor !== undefined && image.floor !== null;
 /* The floors of the building at this place: one map of all heights does not fit every building. */
 const stackMaps = new Map();
-function stackAt(x, z) {
+function stackAt(right, up) {
+  const [x, z] = picture.north === 90 ? [up, -right] : picture.north === 180 ? [-right, -up] : picture.north === 270 ? [-up, right] : [right, up];
   if (!stackMaps.has(picture)) stackMaps.set(picture, new Map(picture.stacks.map(([cx, cz, ...floors]) => [`${cx},${cz}`, floors])));
   return stackMaps.get(picture).get(`${Math.floor(x / picture.stackCell)},${Math.floor(z / picture.stackCell)}`);
 }

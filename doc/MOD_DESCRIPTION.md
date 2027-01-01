@@ -10,7 +10,7 @@
 | Category | Tools, or the closest one on the Forge |
 | Source code | https://github.com/Niharkanta1/SPT.3DReplay |
 | License | MIT |
-| Version | 1.0.0 |
+| Version | 1.0.1 |
 | SPT version | `~5.0.0` |
 | Fika | Records on the host or solo. Not tested in a full Fika raid yet |
 | Dependencies | None |
